@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>survey form Digital - Pemindahan Pelaporan ke Server Kantor</title>
+<style>
+/* Gaya bersama kedua dokumen. Dipisah supaya deck dan runbook tidak saling menyalin. */
+:root{
+  --tinta:#15243a; --lembut:#5a6b84; --garis:#d6dde8; --latar:#ffffff;
+  --aksen:#1c4f8f; --aksen-muda:#eaf1fa; --tanda:#b45309; --aman:#166534;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:var(--tinta);
+  font-size:11pt;line-height:1.55;background:var(--latar);
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{line-height:1.25;font-weight:700}
+code,pre{font-family:Consolas,"Courier New",monospace}
+pre{background:#0f1c2e;color:#e6edf7;padding:10px 13px;border-radius:5px;
+  font-size:9pt;line-height:1.5;overflow-wrap:break-word;white-space:pre-wrap}
+pre .c{color:#8fa8c4}
+code{background:var(--aksen-muda);color:var(--aksen);padding:1px 5px;
+  border-radius:3px;font-size:0.92em}
+pre code{background:none;color:inherit;padding:0}
+table{border-collapse:collapse;width:100%;font-size:9.5pt}
+th{background:var(--aksen-muda);color:var(--aksen);text-align:left;
+  padding:7px 10px;border-bottom:2px solid var(--aksen);font-weight:700}
+td{padding:6px 10px;border-bottom:1px solid var(--garis);vertical-align:top}
+tr{break-inside:avoid}
+.kecil{font-size:9pt;color:var(--lembut)}
+.tanda{color:var(--tanda);font-weight:700}
+.aman{color:var(--aman);font-weight:700}
+
+@page { size: A4 landscape; margin: 0; }
+</style>
+</head>
+<body>
+<!-- judul: survey form Digital - Pemindahan Pelaporan ke Server Kantor -->
+<!-- halaman: A4 landscape -->
+<style>
+.slide{width:297mm;height:210mm;padding:16mm 18mm;page-break-after:always;
+  position:relative;display:flex;flex-direction:column}
+.slide:last-child{page-break-after:auto}
+.slide h2{font-size:21pt;color:var(--aksen);margin-bottom:3mm}
+.slide h2 .no{color:var(--garis);margin-right:5mm;font-variant-numeric:tabular-nums}
+.sub{font-size:10.5pt;color:var(--lembut);margin-bottom:8mm;max-width:215mm}
+.kaki{position:absolute;left:18mm;right:18mm;bottom:9mm;display:flex;
+  justify-content:space-between;font-size:8pt;color:var(--lembut);
+  border-top:1px solid var(--garis);padding-top:3mm}
+.sampul{justify-content:center;background:var(--aksen);color:#fff}
+.sampul h1{font-size:34pt;max-width:220mm;line-height:1.2}
+.sampul .garis{width:42mm;height:4px;background:#7fb0e8;margin:7mm 0}
+.sampul p{font-size:12pt;color:#cfe1f7;max-width:190mm}
+.sampul .meta{margin-top:14mm;font-size:10pt;color:#9fc4ec;line-height:1.7}
+.kolom{display:flex;gap:9mm;flex:1}
+.kolom>*{flex:1}
+.kartu{border:1px solid var(--garis);border-radius:6px;padding:6mm 7mm;background:#fbfcfe}
+.kartu h3{font-size:12pt;margin-bottom:3mm;color:var(--aksen)}
+.kartu.pilih{border-color:var(--aksen);border-width:2px;background:var(--aksen-muda)}
+.cap{display:inline-block;font-size:8pt;font-weight:700;letter-spacing:.5px;
+  text-transform:uppercase;padding:2px 8px;border-radius:99px;margin-bottom:3mm}
+.cap.ya{background:#dcfce7;color:var(--aman)}
+.cap.tidak{background:#fee2e2;color:#991b1b}
+.cap.awas{background:#fef3c7;color:var(--tanda)}
+ul{margin-left:5mm}
+li{margin-bottom:2.2mm}
+.alur{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;font-size:9.5pt;margin:4mm 0 7mm}
+.kotak{border:1px solid var(--garis);border-radius:5px;padding:3mm 4mm;background:#fff;
+  text-align:center;min-width:30mm}
+.kotak.tetap{border-color:var(--aman);background:#f0fdf4}
+.kotak.pindah{border-color:var(--tanda);background:#fffbeb;border-width:2px}
+.kotak b{display:block;font-size:9.5pt}
+.kotak span{font-size:7.5pt;color:var(--lembut)}
+.panah{color:var(--garis);font-size:14pt}
+.besar{font-size:23pt;font-weight:700;color:var(--aksen);line-height:1.1}
+.angka{display:flex;gap:9mm;margin:5mm 0}
+.angka div{flex:1}
+.catatan{background:#fffbeb;border-left:4px solid var(--tanda);padding:4mm 6mm;
+  border-radius:0 5px 5px 0;font-size:10pt}
+</style>
+
+<section class="slide sampul">
+  <h1>Memindahkan pelaporan PDF survey form Digital ke server kantor</h1>
+  <div class="garis"></div>
+  <p>Ringkasan keputusan untuk pimpinan dan pemeriksa. Apa yang pindah, apa yang tidak,
+     apa konsekuensinya, dan keputusan apa yang diminta.</p>
+  <div class="meta">
+    government statistical office Kota Sample City<br>
+    user-needs survey 2026 (form 26)<br>
+    Disusun 18 Agustus 2026 oleh Agung Tri Mahmudi
+  </div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">01</span>Keadaan hari ini</h2>
+  <p class="sub">Sistemnya sudah berjalan penuh dan otomatis. Yang dibahas dokumen ini bukan
+     membangun sesuatu yang baru, melainkan memindahkan satu bagian ke perangkat kantor.</p>
+  <div class="alur">
+    <div class="kotak"><b>Respondent</b><span>mengisi dari HP</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak"><b>Formulir</b><span>Google Apps Script</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak"><b>Spreadsheet</b><span>SURVEY_DATABASE 2026</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak"><b>n8n</b><span>VPS sewaan</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak"><b>Gotenberg</b><span>membuat PDF</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak"><b>E-mail</b><span>tanda terima, arsip</span></div>
+  </div>
+  <div class="angka">
+    <div><div class="besar">3 dari 3</div><span class="kecil">pengiriman respondent memicu
+      pelaporan otomatis tanpa campur tangan, diuji 18 Agustus 2026</span></div>
+    <div><div class="besar">16 sampai 38 detik</div><span class="kecil">dari tombol kirim
+      sampai PDF mendarat di kotak surat</span></div>
+    <div><div class="besar">2 berkas</div><span class="kecil">tanda terima 1 halaman untuk
+      respondent, questionnaire terisi 5 halaman untuk arsip kantor</span></div>
+  </div>
+  <p class="kecil">Angka di atas dibaca dari catatan eksekusi n8n, Google Drive, dan Gmail,
+     bukan dari laporan sistem itu sendiri.</p>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>1</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">02</span>Yang pindah dan yang tetap</h2>
+  <p class="sub">Hanya mesin pembuat PDF yang pindah. Bagian yang dipakai respondent dan tempat
+     data tersimpan tidak disentuh sama sekali.</p>
+  <div class="alur">
+    <div class="kotak tetap"><b>Formulir</b><span>tetap di Google</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak tetap"><b>Spreadsheet</b><span>tetap di Google</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak pindah"><b>n8n</b><span>pindah ke kantor</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak pindah"><b>Gotenberg</b><span>pindah ke kantor</span></div>
+    <span class="panah">&rsaquo;</span>
+    <div class="kotak tetap"><b>Drive, Gmail</b><span>tetap di Google</span></div>
+  </div>
+  <div class="kolom">
+    <div class="kartu">
+      <span class="cap ya">tidak berubah</span>
+      <h3>Yang tidak perlu diapa-apakan</h3>
+      <ul>
+        <li><b>QR code yang sudah dicetak tetap berlaku.</b> Alamat formulirnya tidak berubah.</li>
+        <li>Cara respondent mengisi, sama persis.</li>
+        <li>Spreadsheet <code>SURVEY_DATABASE 2026</code> beserta seluruh riwayat respondent.</li>
+        <li>Isi dan tampilan PDF maupun e-mail.</li>
+        <li>Alamat e-mail pengirim dan penerima.</li>
+      </ul>
+    </div>
+    <div class="kartu">
+      <span class="cap awas">berpindah</span>
+      <h3>Yang berpindah ke komputer kantor</h3>
+      <ul>
+        <li><b>n8n</b>, mesin yang mengatur urutan kerja pelaporan.</li>
+        <li><b>Gotenberg</b>, mesin yang mengubah halaman menjadi PDF.</li>
+        <li>Kredensial akses ke Spreadsheet, Drive, dan Gmail, dibuat ulang di perangkat baru.</li>
+        <li>Cara pelaporan dipicu. Ini yang perlu keputusan, dibahas di halaman 4.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>2</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">03</span>Alasan memindahkan</h2>
+  <div class="kolom">
+    <div class="kartu">
+      <h3>Biaya berulang berhenti</h3>
+      <p>Pelaporan kini menumpang VPS sewaan milik pribadi. Memindahkannya ke perangkat kantor
+         menghapus biaya bulanan sekaligus menghapus ketergantungan pada akun pribadi.</p>
+    </div>
+    <div class="kartu">
+      <h3>Kendali ada di kantor</h3>
+      <p>Mesin pengolah berada di dalam kantor dan dikelola kantor. Tidak ada pihak luar yang
+         perlu dihubungi bila layanan harus dimatikan, diperiksa, atau dipindahkan.</p>
+    </div>
+    <div class="kartu">
+      <h3>Kesinambungan</h3>
+      <p>Sistem tidak lagi bergantung pada satu orang yang memegang VPS. Perangkat, akses, dan
+         prosedurnya diserahkan ke kantor, sehingga tetap jalan setelah masa magang berakhir.</p>
+    </div>
+  </div>
+  <div class="catatan" style="margin-top:7mm">
+    <b>Yang tidak berubah:</b> data respondent tetap tersimpan di Google Spreadsheet dan Google Drive
+    pada akun yang sama seperti sekarang. Pemindahan ini tidak dengan sendirinya membawa data
+    masuk ke dalam kantor. Bila itu yang diinginkan, cakupannya jauh lebih besar dan perlu
+    dibahas terpisah.
+  </div>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>3</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">04</span>Keputusan utama: bagaimana pelaporan dipicu</h2>
+  <p class="sub">Sekarang formulir memanggil n8n langsung lewat internet. Begitu n8n berada di dalam
+     jaringan kantor, panggilan itu tidak bisa masuk kecuali ada pintu yang dibuka. Ada dua jalan.</p>
+  <div class="kolom">
+    <div class="kartu">
+      <span class="cap tidak">butuh izin jaringan</span>
+      <h3>A. Tetap dipanggil langsung</h3>
+      <p>Komputer kantor harus dapat dihubungi dari internet, lewat pembukaan port pada router
+         atau pemasangan terowongan jaringan.</p>
+      <ul>
+        <li><span class="aman">Laporan datang sekitar 20 detik</span> setelah pengisian.</li>
+        <li>Perlu persetujuan dan bantuan pengelola jaringan kantor.</li>
+        <li>Membuka satu pintu masuk baru dari internet ke dalam kantor.</li>
+        <li>Bila alamat internet kantor berubah, pengaturan harus disesuaikan lagi.</li>
+      </ul>
+    </div>
+    <div class="kartu pilih">
+      <span class="cap ya">disarankan</span>
+      <h3>B. n8n memeriksa sendiri secara berkala</h3>
+      <p>Komputer kantor yang menghubungi Google, bukan sebaliknya. Setiap beberapa menit ia
+         memeriksa apakah ada pengisian baru, lalu mengerjakannya.</p>
+      <ul>
+        <li><span class="aman">Tidak ada satu pun pintu masuk baru dari internet.</span></li>
+        <li>Tidak perlu izin khusus jaringan, tidak perlu alamat tetap.</li>
+        <li>Laporan datang beberapa menit setelah pengisian, bukan detik.</li>
+        <li>Pengaman anti-ganda yang sudah ada tetap dipakai apa adanya.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="kecil" style="margin-top:5mm">Cara B juga menghapus lapisan pengamanan panggilan masuk
+     yang selama ini paling sering bermasalah. Yang hilang hanyalah kecepatan, dan tanda terima
+     bukan dokumen yang harus tiba dalam hitungan detik.</p>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>4</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">05</span>Konsekuensi yang harus diterima</h2>
+  <p class="sub">Disampaikan apa adanya. Perangkat kantor tidak setara pusat data, dan itu wajar
+     selama batasnya diketahui sejak awal.</p>
+  <table>
+    <tr><th style="width:29%">Kenyataan</th><th style="width:31%">Akibatnya</th><th>Penanganan</th></tr>
+    <tr><td>Komputer harus menyala saat ada pengisian</td>
+        <td>Bila mati, laporan tidak dibuat saat itu juga</td>
+        <td>Pengisian tetap tersimpan aman di spreadsheet. Saat komputer menyala kembali,
+            pekerjaan yang tertinggal dikerjakan menyusul</td></tr>
+    <tr><td>Listrik dan jaringan kantor bisa padam</td>
+        <td>Layanan berhenti sementara</td>
+        <td>Diatur menyala otomatis setiap komputer hidup, sehingga tidak perlu ada yang
+            menjalankan secara manual</td></tr>
+    <tr><td>Tidak ada yang mengawasi 24 jam</td>
+        <td>Kegagalan bisa tidak disadari</td>
+        <td>Pemberitahuan kegagalan dikirim ke e-mail, memuat nama langkah yang gagal</td></tr>
+    <tr><td>Perangkat kantor bisa diganti atau dipakai orang lain</td>
+        <td>Konfigurasi bisa hilang</td>
+        <td>Basis data n8n dicadangkan berkala. Prosedurnya ada di runbook teknis</td></tr>
+    <tr><td>Pemasangan menuntut hak administrator</td>
+        <td>Tidak bisa dikerjakan sembarang pengguna</td>
+        <td>Sepakati lebih dulu siapa pemegang akses dan penanggung jawabnya</td></tr>
+  </table>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>5</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">06</span>Yang dibutuhkan</h2>
+  <div class="kolom">
+    <div class="kartu">
+      <h3>Perangkat</h3>
+      <ul>
+        <li>Satu komputer yang biasa menyala pada jam kerja.</li>
+        <li>Memori 8 GB atau lebih. Pembuatan PDF memakai sekitar 0,5 GB saat bekerja.</li>
+        <li>Ruang penyimpanan kosong sekitar 10 GB.</li>
+        <li>Terhubung internet untuk menghubungi layanan Google.</li>
+      </ul>
+    </div>
+    <div class="kartu">
+      <h3>Akses dan izin</h3>
+      <ul>
+        <li>Hak administrator untuk memasang perangkat lunak.</li>
+        <li>Izin memasang Docker Desktop atau perangkat setara.</li>
+        <li>Akun Google yang dipakai sistem, beserta persetujuan aksesnya.</li>
+        <li>Bila memilih cara A, izin dari pengelola jaringan.</li>
+      </ul>
+    </div>
+    <div class="kartu">
+      <h3>Orang</h3>
+      <ul>
+        <li>Satu petugas pemasang, mengikuti runbook teknis.</li>
+        <li>Satu penanggung jawab harian yang membaca e-mail pemberitahuan kegagalan.</li>
+        <li>Waktu pemasangan diperkirakan setengah hari kerja, termasuk pengujian.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="catatan" style="margin-top:7mm">
+    <b>Belum diketahui dan harus diperiksa lebih dulu:</b> spesifikasi komputer kantor, versi Windows,
+    apakah virtualisasi diizinkan, apakah Docker boleh dipasang, dan apakah komputer menyala di luar
+    jam kerja. Runbook teknis dibuka dengan daftar periksa ini, dan hasilnya dapat mengubah pilihan
+    pada halaman 4.
+  </div>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>6</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">07</span>Risiko dan penanganannya</h2>
+  <table>
+    <tr><th style="width:25%">Risiko</th><th style="width:11%">Dampak</th><th>Penanganan</th></tr>
+    <tr><td>PDF atau e-mail terkirim dua kali</td><td class="aman">rendah</td>
+        <td>Sudah tertangani. Setiap response number dicatat pada lembar kendali sebelum dikerjakan,
+            dan pengiriman ulang berhenti sendiri. Terbukti saat pengujian</td></tr>
+    <tr><td>Pengisian gagal tersimpan karena pelaporan bermasalah</td><td class="aman">rendah</td>
+        <td>Sudah tertangani. Penyimpanan jawaban dan pembuatan laporan terpisah. Kegagalan
+            pelaporan tidak pernah menggagalkan pengisian</td></tr>
+    <tr><td>Kegagalan tidak diketahui siapa pun</td><td class="tanda">sedang</td>
+        <td>Setiap panggilan dicatat pada lembar <code>WEBHOOK_LOG</code>. Pemberitahuan kegagalan
+            lewat e-mail dipasang saat pemasangan</td></tr>
+    <tr><td>Komputer diganti atau rusak</td><td class="tanda">sedang</td>
+        <td>Seluruh susunan sistem tersimpan sebagai berkas di repositori proyek dan dapat dipasang
+            ulang mengikuti runbook. Data respondent tidak ikut hilang karena berada di Google</td></tr>
+    <tr><td>Membuka pintu masuk dari internet</td><td class="tanda">sedang</td>
+        <td>Dihindari sepenuhnya bila memilih cara B pada halaman 4</td></tr>
+    <tr><td>Berkas PDF memuat data pribadi respondent</td><td class="tanda">sedang</td>
+        <td>Berkas disimpan pada folder Drive tertutup, dikirim hanya kepada respondent yang
+            bersangkutan dan pengelola. Lama penyimpanannya perlu ditetapkan kantor</td></tr>
+  </table>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>7</span></div>
+</section>
+
+<section class="slide">
+  <h2><span class="no">08</span>Yang diputuskan dan langkah berikutnya</h2>
+  <div class="kolom">
+    <div class="kartu pilih">
+      <h3>Tiga keputusan yang diminta</h3>
+      <ul>
+        <li><b>Menyetujui pemindahan</b> mesin pelaporan ke komputer kantor, dengan formulir dan
+            data tetap pada layanan Google seperti sekarang.</li>
+        <li><b>Memilih cara pemicu</b> pada halaman 4. Usulan penyusun adalah cara B, karena
+            tidak menuntut pembukaan akses masuk ke jaringan kantor.</li>
+        <li><b>Menunjuk komputer dan penanggung jawabnya</b>, sehingga daftar periksa perangkat
+            dapat dijalankan.</li>
+      </ul>
+    </div>
+    <div class="kartu">
+      <h3>Setelah disetujui</h3>
+      <ul>
+        <li>Jalankan daftar periksa perangkat pada runbook teknis. Hasilnya menentukan apakah
+            rencana ini dapat diteruskan apa adanya.</li>
+        <li>Pasang dan uji di luar jam layanan, memakai pengisian percobaan.</li>
+        <li>Jalankan berdampingan dengan susunan lama selama beberapa hari, sebelum yang lama
+            dimatikan.</li>
+        <li>Serahkan runbook, akses, dan prosedur pencadangan kepada penanggung jawab.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="catatan" style="margin-top:7mm">
+    Susunan lama sengaja tidak dimatikan lebih dulu. Selama masa berdampingan, kegagalan di
+    perangkat kantor tidak menghentikan pelaporan, dan pembatalan rencana masih memungkinkan
+    tanpa kehilangan apa pun.
+  </div>
+  <div class="kaki"><span>survey form Digital 2026, ringkasan keputusan</span><span>8</span></div>
+</section>
+
+</body>
+</html>

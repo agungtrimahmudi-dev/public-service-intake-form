@@ -1,0 +1,74 @@
+# Susunan layanan pelaporan survey form 2026 di komputer kantor.
+#
+# Berkas ini TIDAK perlu disunting. Seluruh nilai yang berbeda tiap pemasangan
+# dibaca dari berkas .env di folder yang sama. Bila salah satunya kosong,
+# "docker compose up" berhenti dengan pesan yang menyebut nama nilainya, bukan
+# menyalakan susunan yang setengah jadi.
+#
+# Cara menjalankan dan cara membuktikannya ada di CARA-JALANKAN.md.
+
+services:
+  n8n:
+    image: n8nio/n8n:2.34.6
+    restart: unless-stopped
+    ports:
+      # Sengaja terikat ke 127.0.0.1. Halaman n8n tidak boleh dapat dibuka dari
+      # komputer lain, apalagi dari internet.
+      - "127.0.0.1:5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Makassar
+      - TZ=Asia/Makassar
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_SECURE_COOKIE=false
+      # Tetap localhost supaya alamat balikan OAuth Google menunjuk ke mesin ini.
+      - N8N_EDITOR_BASE_URL=http://localhost:5678/
+      # Yang mengurus alamat webhook produksi yang ditampilkan n8n.
+      - WEBHOOK_URL=https://${NGROK_DOMAIN:?belum diisi di berkas .env}/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?belum diisi di berkas .env}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - luar
+      - render
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    mem_limit: 512m
+    # Hanya di jaringan internal. Tidak ada port yang dibuka ke mana pun.
+    networks:
+      - render
+
+  # Penyaring jalur. Satu-satunya layanan yang menghadap terowongan.
+  gerbang:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - n8n
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      - luar
+
+  terowongan:
+    image: ngrok/ngrok:latest
+    restart: unless-stopped
+    depends_on:
+      - gerbang
+    # Bila log terowongan mengeluh pada tanda --url, agen ngrok pada image ini
+    # masih versi lama. Ganti --url=https://... menjadi --domain=...
+    command: http --url=https://${NGROK_DOMAIN:?belum diisi di berkas .env} gerbang:8080
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:?belum diisi di berkas .env}
+    networks:
+      - luar
+
+volumes:
+  n8n_data:
+
+networks:
+  luar:
+  render:
+    internal: true

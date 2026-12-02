@@ -1,0 +1,1797 @@
+{
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "name": "survey form 2026 - Proses Pelaporan",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "survey-2026-uat-report",
+        "responseMode": "responseNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "5cea1a70-5d41-4b28-a083-4984105f52ff",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1600,
+        0
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_WEBHOOK_HEADER_CREDENTIAL_ID",
+          "name": "survey form UAT Webhook Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const envelope = $json || {};\nconst headers = envelope.headers || {};\nconst header = (name) => String(headers[name] || headers[name.toLowerCase()] || '');\nconst hasWebhookShape = !!(envelope.headers &&\n  (Object.prototype.hasOwnProperty.call(envelope, 'body') || envelope.webhookUrl));\nconst isWebhook = hasWebhookShape;\nconst incoming = isWebhook && envelope.body && typeof envelope.body === 'object'\n  ? envelope.body\n  : envelope;\n\nif (!isWebhook && !incoming.response_id) {\n  throw new Error('Payload manual tidak memiliki response_id.');\n}\n\nreturn [{\n  json: {\n    event: String(incoming.event || ''),\n    response_id: String(incoming.response_id || ''),\n    submission_uuid: String(incoming.submission_uuid || ''),\n    app_version: String(incoming.app_version || ''),\n    sent_at_epoch_ms: Number(incoming.sent_at_epoch_ms),\n    nonce: String(incoming.nonce || ''),\n    signature: isWebhook ? header('X-survey form-Signature').toLowerCase() : '',\n    is_webhook: isWebhook,\n    trigger_source: isWebhook ? 'uat-webhook' : 'uat-manual'\n  }\n}];"
+      },
+      "id": "b1f20f12-2510-474d-bb70-17c203bd7c37",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1360,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json;\n\nfunction invalid(httpStatus, error) {\n  return [{ json: { ...input, valid: false, http_status: httpStatus, auth_error: error } }];\n}\n\nif (!input.is_webhook) {\n  return [{ json: { ...input, valid: true, auth_mode: 'manual', http_status: 202 } }];\n}\n\nconst timestamp = Number(input.sent_at_epoch_ms);\nif (input.event !== 'submission.success' || !input.response_id || !input.submission_uuid ||\n    !input.app_version || !input.nonce || !Number.isFinite(timestamp)) {\n  return invalid(401, 'invalid_payload');\n}\nif (Math.abs(Date.now() - timestamp) > 300000) return invalid(401, 'timestamp_expired');\n\n// HMAC is computed by the Crypto credential node after payload validation.\nreturn [{ json: { ...input, valid: true, auth_mode: 'hmac', http_status: 202 } }];"
+      },
+      "id": "ce27a294-7bb2-4190-92f0-a4eac9fd2140",
+      "name": "Authorize Webhook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "RkyhViCKwX7P1W4XwRCPUdUwnfNKxlA6",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f692a720-368a-4aa3-ad1a-d77820178add",
+      "name": "Continue after response?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -640,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: $json.valid === true, event: $json.event || '', response_id: $json.response_id || '', error: $json.auth_error || '' }) }}",
+        "options": {
+          "responseCode": "={{ $json.valid === true ? 202 : ($json.http_status || 401) }}",
+          "enableStreaming": false
+        }
+      },
+      "id": "d13291f5-f3c4-4720-a6f3-2bb51b3d7617",
+      "name": "Webhook response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -400,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const values = $json.values || [];\nconst config = {};\nfor (const row of values.slice(1)) {\n  const key = String(row[0] || '').trim();\n  if (key) config[key] = String(row[1] || '').trim();\n}\n\nconst input = $('Normalize Input').first().json;\nconst managerEmail = String(config.SURVEY_UAT_MANAGER_EMAIL || '').trim();\nconst runMode = String(config.SURVEY_UAT_RUN_MODE || 'UAT').trim().toUpperCase();\nconst questionnaireFolderId = String(config.SURVEY_UAT_QUESTIONNAIRE_FOLDER_ID || '').trim();\nconst reportFolderId = String(config.SURVEY_UAT_REPORT_FOLDER_ID || '').trim();\nif (runMode !== 'UAT') throw new Error('CONFIG SURVEY_UAT_RUN_MODE harus bernilai UAT.');\nif (!managerEmail || !managerEmail.includes('@')) {\n  throw new Error('CONFIG SURVEY_UAT_MANAGER_EMAIL belum dikonfigurasi.');\n}\nif (!questionnaireFolderId) throw new Error('CONFIG SURVEY_UAT_QUESTIONNAIRE_FOLDER_ID belum dikonfigurasi.');\nif (!reportFolderId) throw new Error('CONFIG SURVEY_UAT_REPORT_FOLDER_ID belum dikonfigurasi.');\nreturn [{ json: { ...input, manager_email: managerEmail, run_mode: runMode, questionnaire_folder_id: questionnaireFolderId, report_folder_id: reportFolderId } }];"
+      },
+      "id": "e3cb217e-59ac-4fa0-85a7-f109e6a7580e",
+      "name": "Validate UAT configuration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/PDF_LEDGER!A1:V?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "4d95aaa8-6161-42bb-b046-a7b843baa521",
+      "name": "Read PDF_LEDGER",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        80,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = [\"response_id\",\"status\",\"attempt\",\"first_seen_at\",\"updated_at\",\"processed_at\",\"trigger_source\",\"receipt_status\",\"receipt_message_id\",\"questionnaire_status\",\"questionnaire_file_id\",\"questionnaire_file_url\",\"report_status\",\"report_file_id\",\"report_file_url\",\"manager_email_status\",\"manager_message_id\",\"app_version\",\"error_step\",\"error_code\",\"error_message\",\"execution_id\"];\nconst values = $json.values || [];\nif (!values.length || JSON.stringify(values[0] || []) !== JSON.stringify(expected)) {\n  throw new Error('Header PDF_LEDGER tidak sama dengan kontrak.');\n}\n\nconst input = $('Validate UAT configuration').first().json;\nif (!input.response_id || !input.submission_uuid) throw new Error('Payload tidak memiliki kunci idempotensi.');\nconst index = {};\nfor (let i = 0; i < expected.length; i++) index[expected[i]] = i;\nconst rows = values.slice(1);\nconst existingIndex = rows.findIndex((row) => String(row[index.response_id] || '') === input.response_id);\nconst now = new Date().toISOString();\nconst executionId = typeof $execution === 'object' && $execution ? String($execution.id || '') : '';\nconst status = (row, key) => String(row[index[key]] || '').trim().toUpperCase();\n\nif (existingIndex >= 0) {\n  const row = expected.map((_, column) => rows[existingIndex][column] === undefined ? '' : rows[existingIndex][column]);\n  const currentStatus = status(row, 'status');\n  if (currentStatus === 'DONE' || currentStatus === 'VOID') return [];\n  if (currentStatus === 'PROCESSING') {\n    const updated = Date.parse(String(row[index.updated_at] || ''));\n    if (Number.isFinite(updated) && Date.now() - updated < 600000) return [];\n  }\n  const attempt = (parseInt(row[index.attempt], 10) || 0) + 1;\n  row[index.status] = 'PROCESSING';\n  row[index.attempt] = attempt;\n  row[index.updated_at] = now;\n  row[index.trigger_source] = input.trigger_source;\n  row[index.app_version] = input.app_version;\n  row[index.error_step] = '';\n  row[index.error_code] = '';\n  row[index.error_message] = '';\n  row[index.execution_id] = executionId;\n  return [{ json: { ...input, rowNumber: existingIndex + 2, rowValues: row, needsAppend: false, attempt } }];\n}\n\nconst row = expected.map(() => '');\nrow[index.response_id] = input.response_id;\nrow[index.status] = 'PROCESSING';\nrow[index.attempt] = 1;\nrow[index.first_seen_at] = now;\nrow[index.updated_at] = now;\nrow[index.trigger_source] = input.trigger_source;\nrow[index.app_version] = input.app_version;\nrow[index.execution_id] = executionId;\nreturn [{ json: { ...input, rowValues: row, needsAppend: true, attempt: 1 } }];"
+      },
+      "id": "71498bc7-bf18-4918-99ad-1acfbfa87713",
+      "name": "Claim PDF_LEDGER",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "d416fc42-ff55-4ba6-8d29-4c4599beaab6",
+              "leftValue": "={{ $json.needsAppend }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dffa98fa-e7ca-45f7-8736-1298b19ad1f1",
+      "name": "Claim needs append?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/PDF_LEDGER!A:V:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&includeValuesInResponse=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.rowValues] }) }}",
+        "options": {}
+      },
+      "id": "8f2d325f-f08d-42c4-a11b-f974561aa1be",
+      "name": "Append PDF_LEDGER",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        800,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const claim = $('Claim PDF_LEDGER').first().json;\nconst updatedRange = String(($json.updates && $json.updates.updatedRange) || '');\nconst match = updatedRange.match(/!A(\\d+):V\\d+/);\nif (!match) throw new Error('Google Sheets tidak mengembalikan baris PDF_LEDGER yang ditambahkan.');\nreturn [{ json: { ...claim, rowNumber: Number(match[1]), ledgerRow: claim.rowValues } }];"
+      },
+      "id": "38dd9eae-51b1-4d67-9c7b-862bce93796d",
+      "name": "Prepare appended ledger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/PDF_LEDGER!A{{$json.rowNumber}}:V{{$json.rowNumber}}?valueInputOption=RAW",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.rowValues] }) }}",
+        "options": {}
+      },
+      "id": "f5bf6837-fb82-4594-9ee0-89a6c39f5d65",
+      "name": "Update existing PDF_LEDGER",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        800,
+        220
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const claim = $('Claim PDF_LEDGER').first().json;\nreturn [{ json: { ...claim, ledgerRow: claim.rowValues } }];"
+      },
+      "id": "3d4dd89c-54f6-4221-a68d-6a1320b97de7",
+      "name": "Prepare existing ledger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const current = $json;\nreturn [{ json: { ...current, ledgerRow: current.ledgerRow || current.rowValues } }];"
+      },
+      "id": "86e2ac83-75a8-4b93-97c6-697dde8ba0b5",
+      "name": "Claimed context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/RESPONDEN?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "KlKpjDrII5lqXttb3vrACM0aKPxjoVIE",
+      "name": "Read RESPONDEN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1520,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/LAYANAN_RESPONDEN?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "876948a0-d323-43af-9ffb-5baa39d329c7",
+      "name": "Read LAYANAN_RESPONDEN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/KEPUASAN?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "0bcf4323-e929-4351-8dc6-b5e90b38a247",
+      "name": "Read KEPUASAN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2000,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/KEBUTUHAN_DATA?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "3fd5f439-a154-42d9-93e7-84e6a8fd1da5",
+      "name": "Read KEBUTUHAN_DATA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2240,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/CATATAN?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "7944368f-e59f-4cd9-ad26-40d8fc14d64b",
+      "name": "Read CATATAN",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2480,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/FORMULIR?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "3bad75bc-d6db-47d5-b589-c9d9b13493bc",
+      "name": "Read FORMULIR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2720,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "function rowsToObjects(result) {\n  const values = (result && result.values) || [];\n  const headers = values[0] || [];\n  return values.slice(1).map((row) => {\n    const out = {};\n    for (let i = 0; i < headers.length; i++) out[String(headers[i] || '').trim()] = row[i] === undefined ? '' : row[i];\n    return out;\n  });\n}\n\nconst claim = $('Claimed context').first().json;\nconst respondentts = rowsToObjects($('Read RESPONDEN').first().json);\nconst services = rowsToObjects($('Read LAYANAN_RESPONDEN').first().json);\nconst satisfaction = rowsToObjects($('Read KEPUASAN').first().json);\nconst needs = rowsToObjects($('Read KEBUTUHAN_DATA').first().json);\nconst notes = rowsToObjects($('Read CATATAN').first().json);\nconst forms = rowsToObjects($('Read FORMULIR').first().json);\nconst responseId = claim.response_id;\nconst respondentt = respondentts.find((row) => String(row.response_id) === responseId);\nif (!respondentt) throw new Error('RESPONDEN tidak ditemukan untuk ' + responseId + '.');\nconst currentServices = services.filter((row) => String(row.response_id) === responseId);\nconst currentSatisfaction = satisfaction.find((row) => String(row.response_id) === responseId) || {};\nconst currentNeeds = needs.filter((row) => String(row.response_id) === responseId);\nconst currentNotes = notes.find((row) => String(row.response_id) === responseId) || {};\nconst currentForm = forms.filter((row) => String(row['Nomor Respons']) === responseId);\nif (!currentForm.length) throw new Error('FORMULIR tidak ditemukan untuk ' + responseId + '.');\nconst index = {};\nfor (let i = 0; i < [\"response_id\",\"status\",\"attempt\",\"first_seen_at\",\"updated_at\",\"processed_at\",\"trigger_source\",\"receipt_status\",\"receipt_message_id\",\"questionnaire_status\",\"questionnaire_file_id\",\"questionnaire_file_url\",\"report_status\",\"report_file_id\",\"report_file_url\",\"manager_email_status\",\"manager_message_id\",\"app_version\",\"error_step\",\"error_code\",\"error_message\",\"execution_id\"].length; i++) index[[\"response_id\",\"status\",\"attempt\",\"first_seen_at\",\"updated_at\",\"processed_at\",\"trigger_source\",\"receipt_status\",\"receipt_message_id\",\"questionnaire_status\",\"questionnaire_file_id\",\"questionnaire_file_url\",\"report_status\",\"report_file_id\",\"report_file_url\",\"manager_email_status\",\"manager_message_id\",\"app_version\",\"error_step\",\"error_code\",\"error_message\",\"execution_id\"][i]] = i;\nconst ledgerRow = claim.ledgerRow.slice();\n\nreturn [{\n  json: {\n    ...claim,\n    responseId,\n    respondentt,\n    currentServices,\n    currentSatisfaction,\n    currentNeeds,\n    currentNotes,\n    currentForm,\n    allRespondentts: respondentts,\n    allServices: services,\n    allSatisfaction: satisfaction,\n    allNeeds: needs,\n    allNotes: notes,\n    ledgerRow,\n    ledgerIndex: index,\n    receiptStatus: String(ledgerRow[index.receipt_status] || '').toUpperCase(),\n    questionnaireStatus: String(ledgerRow[index.questionnaire_status] || '').toUpperCase(),\n    reportStatus: String(ledgerRow[index.report_status] || '').toUpperCase(),\n    managerEmailStatus: String(ledgerRow[index.manager_email_status] || '').toUpperCase()\n  }\n}];"
+      },
+      "id": "534d565b-24bb-4281-8b6d-f9297bd6b855",
+      "name": "Build report model",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Folder arsip tidak dibuat dari sini. Code node berjalan di task runner\n// tersandbox, sehingga helper HTTP ber-credential tidak tersedia di sini.\n// ID kedua folder dibaca dari CONFIG dan hanya diteruskan ke hilir.\nconst j = $input.first().json;\nconst config = $('Validate UAT configuration').first().json;\nconst questionnaireFolderId = String(config.questionnaire_folder_id || '').trim();\nconst reportFolderId = String(config.report_folder_id || '').trim();\nif (!questionnaireFolderId || !reportFolderId) {\n  throw new Error('ID folder arsip tidak tersedia dari CONFIG.');\n}\nreturn [{ json: { ...j,\n  questionnaireFolderId,\n  reportFolderId,\n  questionnaireFolderPath: '/survey form UAT - Arsip Questionnaire/',\n  reportFolderPath: '/survey form UAT - Laporan Rekap/'\n} }];"
+      },
+      "id": "f48a74af-59da-4d5b-9b38-b4bf1494e9df",
+      "name": "Ensure archive folders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst r = j.respondentt;\n\nconst esc = (v) => String(v === null || v === undefined ? '' : v)\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\n\n// Teks bebas dari respondent bisa berisi baris baru; harus jadi <br> di PDF.\nconst text = (v) => esc(v).replace(/\\n/g, '<br>');\n\nconst wita = (v) => {\n  // Nilai created_at dari spreadsheet (\"2026-08-18 8:51:54\") sudah WITA tetapi tanpa\n  // penanda zona, sehingga JavaScript memakainya menurut zona runtime. Server n8n\n  // berjalan UTC, jadi tanpa penanda eksplisit stempelnya meleset 8 jam. Nilai yang\n  // sudah berzona (akhiran Z atau +07:00) dibiarkan apa adanya.\n  const s = typeof v === 'string' ? v.trim() : v;\n  const m = typeof s === 'string' && !/(Z|[+-]\\d{2}:?\\d{2})$/.test(s)\n    ? s.match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/) : null;\n  const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 8, +m[5], +(m[6] || 0)))\n    : new Date(s || Date.now());\n  if (Number.isNaN(d.getTime())) return esc(v || '');\n  return new Intl.DateTimeFormat('id-ID', {\n    timeZone: 'Asia/Makassar', dateStyle: 'long', timeStyle: 'short'\n  }).format(d) + ' WITA';\n};\n\n// Logo Office resmi, ditanam karena Gotenberg berjalan tanpa akses internet.\nconst LOGO_VIEWBOX = '0 0 1381 1070';\nconst LOGO_BODY = \"<g><path fill=\\\"#38bdf8\\\" opacity=\\\"1.0\\\" d=\\\" M 268.5 0.0 L 452.7 0.0 C 458.6 1.2 463.7 6.0 465.0 12.0 C 466.5 17.5 464.6 23.1 463.4 28.5 C 452.3 76.0 441.2 123.4 430.3 170.9 C 429.0 171.6 427.8 172.3 426.5 172.9 L 425.7 173.3 C 425.6 173.3 425.3 173.5 425.1 173.5 C 422.9 174.5 420.7 175.5 418.5 176.4 C 418.2 176.6 417.5 177.0 417.1 177.1 L 416.6 177.3 C 416.6 177.4 416.4 177.5 416.3 177.5 C 414.1 178.4 411.8 179.4 409.6 180.4 C 409.5 180.5 409.4 180.5 409.3 180.5 L 407.6 181.3 C 407.5 181.4 407.4 181.5 407.3 181.5 L 405.5 182.3 C 405.2 182.5 404.4 182.9 404.1 183.1 L 403.6 183.3 C 403.6 183.4 403.4 183.4 403.3 183.5 C 400.4 184.7 397.5 186.1 394.6 187.4 C 394.5 187.5 394.3 187.5 394.3 187.6 L 393.8 187.8 C 393.5 188.0 392.7 188.3 392.4 188.5 L 390.6 189.3 C 390.5 189.4 390.3 189.5 390.2 189.5 L 388.5 190.3 C 388.5 190.3 388.3 190.4 388.2 190.5 L 386.5 191.2 C 386.5 191.3 386.3 191.4 386.2 191.4 L 384.6 192.2 C 384.5 192.2 384.3 192.3 384.2 192.3 L 383.0 192.9 C 382.5 193.2 381.4 193.7 380.9 194.0 C 379.9 194.4 378.8 194.9 377.8 195.4 C 377.6 195.5 377.3 195.6 377.2 195.7 C 376.0 196.2 374.8 196.8 373.6 197.4 C 373.5 197.4 373.4 197.5 373.3 197.5 C 371.4 198.6 369.5 199.5 367.6 200.4 C 367.5 200.5 367.4 200.5 367.3 200.6 L 366.8 200.8 C 366.5 201.0 365.8 201.4 365.5 201.6 C 363.0 202.8 360.6 204.0 358.2 205.2 C 356.9 205.3 355.5 205.7 354.9 207.0 C 350.6 208.9 346.5 211.1 342.4 213.3 C 342.0 213.5 341.4 213.9 341.0 214.1 L 340.6 214.3 C 340.5 214.4 340.3 214.5 340.3 214.5 L 339.8 214.8 C 339.5 215.0 338.7 215.3 338.4 215.5 L 336.6 216.4 C 336.5 216.4 336.4 216.5 336.3 216.5 L 334.7 217.4 C 334.6 217.4 334.5 217.5 334.4 217.6 C 330.9 219.5 327.3 221.4 323.8 223.3 C 323.6 223.3 323.3 223.5 323.1 223.6 C 318.4 226.1 313.8 228.8 309.1 231.3 C 302.2 234.9 295.6 238.9 289.0 242.9 C 295.8 240.1 302.3 236.6 308.8 233.1 C 315.9 229.4 323.2 226.1 330.4 222.6 C 330.4 222.5 330.6 222.5 330.6 222.4 L 332.3 221.6 C 332.4 221.5 332.6 221.5 332.7 221.4 L 334.4 220.6 C 334.4 220.6 334.6 220.5 334.7 220.5 L 336.3 219.7 C 336.4 219.6 336.6 219.6 336.6 219.5 C 340.1 217.9 343.7 216.3 347.2 214.7 C 347.3 214.6 347.6 214.4 347.8 214.4 C 351.3 212.8 354.8 211.1 358.3 209.5 C 358.4 209.5 358.5 209.4 358.6 209.4 L 360.3 208.6 C 360.4 208.6 360.5 208.5 360.6 208.5 L 361.9 207.9 C 362.4 207.7 363.5 207.2 364.0 206.9 C 365.1 206.5 366.2 206.0 367.3 205.6 C 367.4 205.5 367.6 205.4 367.7 205.4 C 368.7 204.9 369.8 204.4 370.9 204.0 C 371.4 203.7 372.5 203.2 373.0 203.0 C 376.5 201.6 379.9 199.9 383.4 198.5 C 383.8 198.3 384.5 197.9 384.8 197.8 L 385.3 197.6 C 385.4 197.5 385.5 197.5 385.6 197.4 C 386.2 197.2 387.5 196.7 388.2 196.5 C 388.3 196.4 388.5 196.4 388.5 196.3 C 389.7 195.9 390.8 195.4 391.9 194.9 C 392.4 194.7 393.5 194.2 394.0 193.9 C 395.7 193.3 397.3 192.7 399.0 192.0 C 399.5 191.7 400.6 191.2 401.1 191.0 L 402.3 190.6 C 402.4 190.5 402.5 190.5 402.6 190.5 L 403.8 190.0 C 404.4 189.7 405.4 189.2 406.0 188.9 L 407.4 188.5 C 407.8 188.3 408.5 188.0 408.8 187.8 L 409.3 187.6 C 409.4 187.5 409.5 187.4 409.6 187.4 L 410.0 187.2 C 410.8 186.9 412.3 186.4 413.1 186.1 L 414.3 185.7 C 414.4 185.6 414.6 185.6 414.6 185.5 L 415.9 185.1 C 416.5 184.8 417.5 184.3 418.0 184.0 L 418.9 184.0 C 419.4 183.8 420.4 183.2 420.9 182.9 C 421.9 182.6 422.9 182.3 423.9 182.0 C 424.4 181.7 425.5 181.2 426.0 180.9 L 427.6 180.4 C 427.7 181.2 427.6 182.1 427.4 182.9 C 418.9 219.6 410.4 256.2 401.8 292.8 C 401.4 296.9 400.3 300.8 399.5 304.8 C 398.2 310.8 399.7 317.5 404.3 321.6 C 407.9 325.1 413.1 326.2 417.9 326.1 C 487.9 326.1 557.9 326.1 628.0 326.1 C 632.1 326.1 636.5 325.8 640.4 327.6 C 645.4 329.6 649.1 334.5 649.9 339.9 C 651.0 346.0 648.5 352.0 647.4 357.9 C 624.4 456.6 601.4 555.3 578.4 653.9 C 576.2 664.5 567.8 673.4 557.5 676.3 C 552.7 677.6 547.8 677.2 542.9 677.2 C 452.4 677.3 362.0 677.2 271.5 677.3 C 271.3 674.3 271.4 671.3 271.4 668.3 C 296.2 662.8 321.2 654.4 341.5 638.6 C 357.9 626.1 370.1 608.1 375.2 588.2 C 392.0 516.1 408.8 444.1 425.5 372.1 C 427.2 365.2 424.7 357.2 418.6 353.4 C 414.0 350.4 408.2 350.6 402.9 350.6 C 352.6 350.6 302.3 350.7 252.0 350.6 C 250.4 350.8 248.6 350.3 247.1 350.9 C 218.5 375.6 191.3 402.0 166.7 430.7 C 142.3 459.0 120.4 489.7 103.0 522.8 C 82.6 561.7 68.4 604.7 67.8 649.0 C 67.0 691.2 80.5 733.5 105.6 767.4 C 128.2 798.3 159.1 822.4 192.5 840.7 C 228.6 860.2 267.7 873.9 307.7 883.1 C 307.6 883.9 307.4 885.4 307.3 886.2 C 303.6 901.3 300.2 916.6 296.6 931.7 C 270.4 928.2 244.4 922.7 218.9 915.8 C 183.4 906.0 148.7 892.7 116.8 874.2 C 84.1 855.2 54.3 830.3 33.2 798.7 C 9.1 763.3 -2.1 719.6 0.9 677.0 C 3.7 633.8 19.0 592.3 39.7 554.7 C 59.0 519.9 83.0 488.0 109.6 458.5 C 145.4 418.5 186.1 383.1 228.8 350.7 C 216.3 350.6 203.7 350.7 191.2 350.6 C 185.1 350.6 178.9 347.3 176.2 341.6 C 173.7 336.8 174.1 331.1 175.5 326.0 C 199.2 224.7 222.7 123.3 246.4 22.0 C 248.8 11.2 257.9 2.6 268.5 0.0 Z\\\" /><path fill=\\\"#38bdf8\\\" opacity=\\\"1.0\\\" d=\\\" M 1171.9 697.8 C 1177.2 694.7 1182.2 690.7 1187.8 688.1 C 1170.3 701.4 1151.8 713.4 1133.4 725.4 C 1034.3 788.5 926.4 837.3 814.8 873.6 C 717.3 905.1 616.4 926.9 514.3 936.0 C 514.4 935.2 514.7 933.6 514.8 932.8 C 517.4 922.4 519.7 911.9 522.2 901.5 C 580.3 899.1 638.3 892.4 695.5 881.7 C 783.1 865.4 869.0 840.3 952.0 807.9 C 1028.4 777.9 1102.4 741.5 1171.9 697.8 Z\\\" /></g><g><path fill=\\\"#a78bfa\\\" opacity=\\\"1.0\\\" d=\\\" M 785.5 0.0 L 1068.0 0.0 C 1068.0 2.8 1068.1 5.7 1067.8 8.5 C 1052.1 12.0 1036.5 16.9 1022.0 24.0 C 1007.6 30.9 994.4 40.6 984.2 53.0 C 1042.2 54.5 1100.3 60.8 1156.5 75.5 C 1198.2 86.6 1239.0 102.2 1275.6 125.3 C 1307.5 145.5 1336.0 171.9 1355.1 204.7 C 1369.8 229.5 1378.4 257.7 1381.0 286.4 L 1381.0 317.7 C 1378.0 357.0 1365.0 395.1 1346.9 429.9 C 1328.0 466.1 1303.7 499.2 1276.8 529.8 C 1226.1 587.2 1166.1 635.8 1102.6 678.3 C 1101.2 679.2 1099.8 680.3 1098.1 680.6 C 1098.5 679.9 1099.0 679.3 1099.6 678.9 C 1145.3 644.4 1188.3 606.1 1225.9 562.9 C 1252.5 532.2 1276.4 499.1 1294.9 462.9 C 1313.4 426.6 1326.5 386.9 1328.3 346.0 C 1329.4 319.2 1325.5 292.0 1315.8 266.9 C 1302.8 232.1 1279.2 201.8 1250.5 178.3 C 1219.9 153.0 1184.0 134.8 1146.8 121.1 C 1089.1 100.3 1028.1 90.1 967.0 86.0 C 954.6 139.5 942.1 193.0 929.7 246.5 C 925.1 266.6 919.9 286.6 916.2 306.8 C 915.4 313.3 918.3 320.4 924.2 323.7 C 928.6 326.4 934.0 326.1 939.0 326.1 C 1008.9 326.1 1078.9 326.1 1148.9 326.1 C 1153.9 325.9 1159.2 327.4 1162.7 331.2 C 1167.3 335.9 1168.1 343.0 1166.5 349.1 C 1143.0 449.8 1119.6 550.5 1096.1 651.1 C 1094.3 665.3 1081.6 677.6 1067.0 677.2 C 1009.3 677.2 951.7 677.3 894.0 677.2 C 888.9 677.3 883.6 675.6 880.2 671.6 C 876.1 667.1 875.3 660.5 876.8 654.7 C 898.7 560.5 920.7 466.3 942.6 372.1 C 944.2 365.2 941.8 357.2 935.6 353.4 C 930.7 350.1 924.6 350.7 919.0 350.7 C 849.3 350.7 779.6 350.7 710.0 350.6 C 705.0 350.8 699.7 349.4 696.2 345.7 C 691.6 341.2 690.5 334.1 692.1 328.1 C 710.1 250.6 728.2 173.2 746.2 95.7 C 637.2 111.4 530.2 140.3 427.6 180.4 L 426.0 180.9 C 425.5 181.2 424.4 181.7 423.9 182.0 C 422.9 182.3 421.9 182.6 420.9 182.9 L 420.1 182.8 C 419.8 183.1 419.2 183.7 418.9 184.0 L 418.0 184.0 C 417.5 184.3 416.5 184.8 415.9 185.1 L 414.6 185.5 C 414.6 185.6 414.4 185.6 414.3 185.7 L 413.1 186.1 C 412.3 186.4 410.8 186.9 410.0 187.2 L 409.6 187.4 C 409.5 187.4 409.4 187.5 409.3 187.6 L 408.8 187.8 C 408.5 188.0 407.8 188.3 407.4 188.5 L 406.0 188.9 C 405.4 189.2 404.4 189.7 403.8 190.0 L 402.6 190.5 C 402.5 190.5 402.4 190.5 402.3 190.6 L 401.1 191.0 C 400.6 191.2 399.5 191.7 399.0 192.0 C 397.3 192.7 395.7 193.3 394.0 193.9 L 393.2 193.7 C 392.8 194.0 392.2 194.6 391.9 194.9 C 390.8 195.4 389.7 195.9 388.5 196.3 C 388.5 196.4 388.3 196.4 388.2 196.5 C 387.5 196.7 386.2 197.2 385.6 197.4 C 385.5 197.5 385.4 197.5 385.3 197.6 L 384.8 197.8 C 384.5 197.9 383.8 198.3 383.4 198.5 C 379.9 199.9 376.5 201.6 373.0 203.0 L 372.1 202.8 C 371.8 203.1 371.2 203.7 370.9 204.0 C 369.8 204.4 368.7 204.9 367.7 205.4 C 367.6 205.4 367.4 205.5 367.3 205.6 C 366.2 206.0 365.1 206.5 364.0 206.9 L 363.1 206.7 C 362.8 207.0 362.2 207.6 361.9 207.9 L 360.6 208.5 C 360.5 208.5 360.4 208.6 360.3 208.6 L 358.6 209.4 C 358.5 209.4 358.4 209.5 358.3 209.5 C 354.8 211.1 351.3 212.8 347.8 214.4 C 347.6 214.4 347.3 214.6 347.2 214.7 C 343.7 216.3 340.1 217.9 336.6 219.5 C 336.6 219.6 336.4 219.6 336.3 219.7 L 334.7 220.5 C 334.6 220.5 334.4 220.6 334.4 220.6 L 332.7 221.4 C 332.6 221.5 332.4 221.5 332.3 221.6 L 330.6 222.4 C 330.6 222.5 330.4 222.5 330.4 222.6 C 323.2 226.1 315.9 229.4 308.8 233.1 L 307.2 233.2 C 307.7 232.7 308.6 231.8 309.1 231.3 C 313.8 228.8 318.4 226.1 323.1 223.6 C 323.3 223.5 323.6 223.3 323.8 223.3 C 327.3 221.4 330.9 219.5 334.4 217.6 C 334.5 217.5 334.6 217.4 334.7 217.4 L 336.3 216.5 C 336.4 216.5 336.5 216.4 336.6 216.4 L 338.4 215.5 C 338.7 215.3 339.5 215.0 339.8 214.8 L 340.3 214.5 C 340.3 214.5 340.5 214.4 340.6 214.3 L 341.0 214.1 C 341.4 213.9 342.0 213.5 342.4 213.3 C 346.5 211.1 350.6 208.9 354.9 207.0 C 356.4 208.0 357.9 206.7 358.2 205.2 C 360.6 204.0 363.0 202.8 365.5 201.6 C 365.8 201.4 366.5 201.0 366.8 200.8 L 367.3 200.6 C 367.4 200.5 367.5 200.5 367.6 200.4 C 369.5 199.5 371.4 198.6 373.3 197.5 C 373.4 197.5 373.5 197.4 373.6 197.4 C 374.8 196.8 376.0 196.2 377.2 195.7 C 377.3 195.6 377.6 195.5 377.8 195.4 C 378.8 194.9 379.9 194.4 380.9 194.0 L 381.8 194.2 C 382.1 193.8 382.7 193.2 383.0 192.9 L 384.2 192.3 C 384.3 192.3 384.5 192.2 384.6 192.2 L 386.2 191.4 C 386.3 191.4 386.5 191.3 386.5 191.2 L 388.2 190.5 C 388.3 190.4 388.5 190.3 388.5 190.3 L 390.2 189.5 C 390.3 189.5 390.5 189.4 390.6 189.3 L 392.4 188.5 C 392.7 188.3 393.5 188.0 393.8 187.8 L 394.3 187.6 C 394.3 187.5 394.5 187.5 394.6 187.4 C 397.5 186.1 400.4 184.7 403.3 183.5 C 403.4 183.4 403.6 183.4 403.6 183.3 L 404.1 183.1 C 404.4 182.9 405.2 182.5 405.5 182.3 L 407.3 181.5 C 407.4 181.5 407.5 181.4 407.6 181.3 L 409.3 180.5 C 409.4 180.5 409.5 180.5 409.6 180.4 C 411.8 179.4 414.1 178.4 416.3 177.5 C 416.4 177.5 416.6 177.4 416.6 177.3 L 417.1 177.1 C 417.5 177.0 418.2 176.6 418.5 176.4 C 420.7 175.5 422.9 174.5 425.1 173.5 C 425.3 173.5 425.6 173.3 425.7 173.3 L 426.5 172.9 C 530.6 127.4 639.8 93.3 751.6 72.8 C 755.5 55.8 759.4 38.9 763.4 22.0 C 765.9 11.2 774.9 2.6 785.5 0.0 Z\\\" /></g><g><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 425.1 173.5 C 425.3 173.5 425.6 173.3 425.7 173.3 C 425.6 173.3 425.3 173.5 425.1 173.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 417.1 177.1 C 417.5 177.0 418.2 176.6 418.5 176.4 C 418.2 176.6 417.5 177.0 417.1 177.1 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 416.3 177.5 C 416.4 177.5 416.6 177.4 416.6 177.3 C 416.6 177.4 416.4 177.5 416.3 177.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 409.3 180.5 C 409.4 180.5 409.5 180.5 409.6 180.4 C 409.5 180.5 409.4 180.5 409.3 180.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 407.3 181.5 C 407.4 181.5 407.5 181.4 407.6 181.3 C 407.5 181.4 407.4 181.5 407.3 181.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 423.9 182.0 C 424.4 181.7 425.5 181.2 426.0 180.9 C 425.5 181.2 424.4 181.7 423.9 182.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 404.1 183.1 C 404.4 182.9 405.2 182.5 405.5 182.3 C 405.2 182.5 404.4 182.9 404.1 183.1 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 403.3 183.5 C 403.4 183.4 403.6 183.4 403.6 183.3 C 403.6 183.4 403.4 183.4 403.3 183.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 418.9 184.0 C 419.2 183.7 419.8 183.1 420.1 182.8 L 420.9 182.9 C 420.4 183.2 419.4 183.8 418.9 184.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 415.9 185.1 C 416.5 184.8 417.5 184.3 418.0 184.0 C 417.5 184.3 416.5 184.8 415.9 185.1 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 414.3 185.7 C 414.4 185.6 414.6 185.6 414.6 185.5 C 414.6 185.6 414.4 185.6 414.3 185.7 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 410.0 187.2 C 410.8 186.9 412.3 186.4 413.1 186.1 C 412.3 186.4 410.8 186.9 410.0 187.2 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 394.3 187.6 C 394.3 187.5 394.5 187.5 394.6 187.4 C 394.5 187.5 394.3 187.5 394.3 187.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 409.3 187.6 C 409.4 187.5 409.5 187.4 409.6 187.4 C 409.5 187.4 409.4 187.5 409.3 187.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 392.4 188.5 C 392.7 188.3 393.5 188.0 393.8 187.8 C 393.5 188.0 392.7 188.3 392.4 188.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 407.4 188.5 C 407.8 188.3 408.5 188.0 408.8 187.8 C 408.5 188.0 407.8 188.3 407.4 188.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 390.2 189.5 C 390.3 189.5 390.5 189.4 390.6 189.3 C 390.5 189.4 390.3 189.5 390.2 189.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 403.8 190.0 C 404.4 189.7 405.4 189.2 406.0 188.9 C 405.4 189.2 404.4 189.7 403.8 190.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 388.2 190.5 C 388.3 190.4 388.5 190.3 388.5 190.3 C 388.5 190.3 388.3 190.4 388.2 190.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 402.3 190.6 C 402.4 190.5 402.5 190.5 402.6 190.5 C 402.5 190.5 402.4 190.5 402.3 190.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 386.2 191.4 C 386.3 191.4 386.5 191.3 386.5 191.2 C 386.5 191.3 386.3 191.4 386.2 191.4 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 399.0 192.0 C 399.5 191.7 400.6 191.2 401.1 191.0 C 400.6 191.2 399.5 191.7 399.0 192.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 384.2 192.3 C 384.3 192.3 384.5 192.2 384.6 192.2 C 384.5 192.2 384.3 192.3 384.2 192.3 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 380.9 194.0 C 381.4 193.7 382.5 193.2 383.0 192.9 C 382.7 193.2 382.1 193.8 381.8 194.2 L 380.9 194.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 391.9 194.9 C 392.2 194.6 392.8 194.0 393.2 193.7 L 394.0 193.9 C 393.5 194.2 392.4 194.7 391.9 194.9 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 377.2 195.7 C 377.3 195.6 377.6 195.5 377.8 195.4 C 377.6 195.5 377.3 195.6 377.2 195.7 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 388.2 196.5 C 388.3 196.4 388.5 196.4 388.5 196.3 C 388.5 196.4 388.3 196.4 388.2 196.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 373.3 197.5 C 373.4 197.5 373.5 197.4 373.6 197.4 C 373.5 197.4 373.4 197.5 373.3 197.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 385.3 197.6 C 385.4 197.5 385.5 197.5 385.6 197.4 C 385.5 197.5 385.4 197.5 385.3 197.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 383.4 198.5 C 383.8 198.3 384.5 197.9 384.8 197.8 C 384.5 197.9 383.8 198.3 383.4 198.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 367.3 200.6 C 367.4 200.5 367.5 200.5 367.6 200.4 C 367.5 200.5 367.4 200.5 367.3 200.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 365.5 201.6 C 365.8 201.4 366.5 201.0 366.8 200.8 C 366.5 201.0 365.8 201.4 365.5 201.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 370.9 204.0 C 371.2 203.7 371.8 203.1 372.1 202.8 L 373.0 203.0 C 372.5 203.2 371.4 203.7 370.9 204.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 354.9 207.0 C 355.5 205.7 356.9 205.3 358.2 205.2 C 357.9 206.7 356.4 208.0 354.9 207.0 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 367.3 205.6 C 367.4 205.5 367.6 205.4 367.7 205.4 C 367.6 205.4 367.4 205.5 367.3 205.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 361.9 207.9 C 362.2 207.6 362.8 207.0 363.1 206.7 L 364.0 206.9 C 363.5 207.2 362.4 207.7 361.9 207.9 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 360.3 208.6 C 360.4 208.6 360.5 208.5 360.6 208.5 C 360.5 208.5 360.4 208.6 360.3 208.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 358.3 209.5 C 358.4 209.5 358.5 209.4 358.6 209.4 C 358.5 209.4 358.4 209.5 358.3 209.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 341.0 214.1 C 341.4 213.9 342.0 213.5 342.4 213.3 C 342.0 213.5 341.4 213.9 341.0 214.1 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 340.3 214.5 C 340.3 214.5 340.5 214.4 340.6 214.3 C 340.5 214.4 340.3 214.5 340.3 214.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 347.2 214.7 C 347.3 214.6 347.6 214.4 347.8 214.4 C 347.6 214.4 347.3 214.6 347.2 214.7 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 338.4 215.5 C 338.7 215.3 339.5 215.0 339.8 214.8 C 339.5 215.0 338.7 215.3 338.4 215.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 336.3 216.5 C 336.4 216.5 336.5 216.4 336.6 216.4 C 336.5 216.4 336.4 216.5 336.3 216.5 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 334.4 217.6 C 334.5 217.5 334.6 217.4 334.7 217.4 C 334.6 217.4 334.5 217.5 334.4 217.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 336.3 219.7 C 336.4 219.6 336.6 219.6 336.6 219.5 C 336.6 219.6 336.4 219.6 336.3 219.7 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 334.4 220.6 C 334.4 220.6 334.6 220.5 334.7 220.5 C 334.6 220.5 334.4 220.6 334.4 220.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 332.3 221.6 C 332.4 221.5 332.6 221.5 332.7 221.4 C 332.6 221.5 332.4 221.5 332.3 221.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 330.4 222.6 C 330.4 222.5 330.6 222.5 330.6 222.4 C 330.6 222.5 330.4 222.5 330.4 222.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 323.1 223.6 C 323.3 223.5 323.6 223.3 323.8 223.3 C 323.6 223.3 323.3 223.5 323.1 223.6 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 289.0 242.9 C 295.6 238.9 302.2 234.9 309.1 231.3 C 308.6 231.8 307.7 232.7 307.2 233.2 L 308.8 233.1 C 302.3 236.6 295.8 240.1 289.0 242.9 Z\\\" /><path fill=\\\"#22d3ee\\\" opacity=\\\"1.0\\\" d=\\\" M 675.5 414.9 C 678.2 401.9 690.5 391.4 703.9 391.7 C 761.6 391.7 819.2 391.7 876.9 391.7 C 882.9 391.5 889.2 394.1 892.4 399.5 C 895.3 404.1 895.4 409.9 894.1 415.0 C 870.4 516.6 846.7 618.3 823.0 719.9 C 820.2 732.7 808.1 743.0 794.9 742.8 C 726.6 742.9 658.3 742.8 589.9 742.9 C 584.1 742.9 578.0 742.3 572.4 744.5 C 563.5 747.9 556.2 755.7 554.0 765.0 C 543.3 810.5 532.8 856.0 522.2 901.5 C 519.7 911.9 517.4 922.4 514.8 932.8 C 506.4 970.0 497.5 1007.0 489.0 1044.1 C 486.9 1057.7 474.8 1069.3 460.9 1069.4 C 403.0 1069.5 345.0 1069.4 287.0 1069.4 C 281.9 1069.5 276.6 1067.8 273.2 1063.8 C 269.1 1059.2 268.3 1052.6 269.8 1046.8 C 278.8 1008.5 287.6 970.1 296.6 931.7 C 300.2 916.6 303.6 901.3 307.3 886.2 C 318.3 838.0 329.7 790.0 340.8 741.8 C 343.4 728.9 355.5 718.2 368.8 718.3 C 439.9 718.2 510.9 718.3 581.9 718.3 C 592.3 718.5 602.1 712.1 607.1 703.2 C 609.5 699.3 610.3 694.8 611.4 690.5 C 632.8 598.6 654.1 506.8 675.5 414.9 Z\\\" /></g>\";\nfunction logoInline(kelas) {\n  return '<svg class=\"' + (kelas || 'logo') + '\" viewBox=\"' + LOGO_VIEWBOX + '\">' + LOGO_BODY + '</svg>';\n}\n\nconst layanan = (t) => (j.currentServices || []).filter((x) => x.group_type === t)\n  .map((x) => x.option_label).filter(Boolean);\n\n// ---------------------------------------------------------------- Blok II\nfunction pernyataanBlok2() {\n  const rows = (j.currentForm || []).map((x) => ({ q: String(x.Pertanyaan || ''), a: String(x.Jawaban || '') }));\n  const mulai = rows.findIndex((x) => x.q.indexOf('BLOK II') === 0);\n  const selesai = rows.findIndex((x) => x.q.indexOf('BLOK III') === 0);\n  return rows.slice(mulai + 1, selesai < 0 ? rows.length : selesai)\n    .filter((x) => /^\\d+\\./.test(x.q))\n    .map((x) => ({\n      nomor: x.q.slice(0, x.q.indexOf('.')),\n      teks: x.q.slice(x.q.indexOf('.') + 1).trim(),\n      nilai: Number(x.a)\n    }));\n}\nconst indikator = pernyataanBlok2();\nconst nilaiSah = indikator.map((x) => x.nilai).filter((n) => Number.isInteger(n));\nconst rata = nilaiSah.length ? (nilaiSah.reduce((a, b) => a + b, 0) / nilaiSah.length) : null;\nconst terendah = nilaiSah.length ? Math.min.apply(null, nilaiSah) : null;\n\nfunction skala(nilai) {\n  let out = '<div class=\"skala\">';\n  for (let n = 1; n <= 10; n++) {\n    const aktif = n === nilai;\n    const alarm = aktif && nilai === terendah && terendah < 10;\n    out += '<span class=\"kotak' + (aktif ? ' kotak--isi' : '') + (alarm ? ' kotak--alarm' : '') + '\">' + n + '</span>';\n  }\n  return out + '</div>';\n}\nfunction indikatorTerendah() {\n  const kena = indikator.filter((x) => x.nilai === terendah);\n  if (!kena.length) return '';\n  if (kena.length === 1) return 'nomor ' + kena[0].nomor;\n  return kena.length + ' indikator: nomor ' + kena.map((x) => x.nomor).join(', ');\n}\nconst kritikAda = !!(j.currentNotes && String(j.currentNotes.kritik_saran || '').trim());\n\nconst barisBlok1 = [\n  ['Jenis kelamin', r.jenis_kelamin_label],\n  ['Pendidikan tertinggi', r.pendidikan_label],\n  ['Umur', r.umur_label],\n  ['Penyandang disabilitas', r.disabilitas_status_label],\n  ['Pekerjaan utama', r.pekerjaan_label],\n  ['Organization', r.organization_nama],\n  ['Kategori organization', r.kategori_organization_label],\n  ['Pemanfaatan hasil', r.pemanfaatan_label],\n  ['Jenis layanan', layanan('JENIS_LAYANAN').join('; ')],\n  ['Sarana yang dipakai', layanan('SARANA_LAYANAN').join('; ')],\n  ['Sarana utama', r.sarana_utama_label]\n];\n\nfunction blokLabel(kode, judul, kanan) {\n  return '<div class=\"blok\">' +\n    '<span class=\"blok__kode\">' + esc(kode) + '</span>' +\n    '<span class=\"blok__judul\">' + esc(judul) + '</span>' +\n    (kanan ? '<span class=\"blok__kanan\">' + kanan + '</span>' : '') +\n    '</div>';\n}\nfunction kop() {\n  return '<header class=\"kop\">' + logoInline('logo') +\n    '<div class=\"kop__teks\">' +\n    '<div class=\"kop__survei\">form 26 &middot; user-needs survey ' + new Date().getFullYear() + '</div>' +\n    '<div class=\"kop__kantor\">government statistical office Kota Sample City</div>' +\n    '</div>' +\n    '<div class=\"kop__nomor\"><span>Nomor respons</span><b>' + esc(j.responseId) + '</b></div>' +\n    '</header>';\n}\n\nconst cssQuestionnaire = `\n:root{\n  --bps:#38bdf8;            /* biru resmi, diambil dari assets/office-logo.svg */\n  --tinta:#10202e;          /* navy gelap, bukan hitam murni: lebih enak dicetak */\n  --redup:#5b6b7a;\n  --garis:#c9d6e2;          /* garis rambut kebiruan, senada logo */\n  --pucat:#eef5fb;\n  --alarm:#c1440e;          /* satu-satunya warna peringatan, hanya untuk nilai terendah */\n}\n@page{ size:A4 portrait; margin:14mm 15mm 16mm; }\n@media screen{\n  body{ background:#dfe6ec; padding:6mm 0; }\n  .halaman{ width:210mm; min-height:297mm; margin:0 auto 6mm; padding:14mm 15mm 16mm;\n    background:#fff; box-shadow:0 1mm 5mm rgba(16,32,46,.22); }\n}\n*{ box-sizing:border-box; }\nhtml,body{ margin:0; padding:0; }\nbody{\n  font-family:'Liberation Serif','DejaVu Serif','Times New Roman',Times,serif;\n  color:var(--tinta); font-size:11.5pt; line-height:1.5;\n  -webkit-print-color-adjust:exact; print-color-adjust:exact;\n}\n.sans{ font-family:'Liberation Sans','DejaVu Sans',Arial,Helvetica,sans-serif; }\n.halaman{ page-break-after:always; }\n.halaman:last-child{ page-break-after:auto; }\n\n/* Kop: logo, identitas, response number. Diulang tiap halaman. */\n.kop{ display:flex; align-items:center; gap:4mm; border-bottom:1.6pt solid var(--bps);\n  padding-bottom:2.5mm; margin-bottom:6mm; }\n.logo{ width:13mm; height:13mm; flex:none; }\n.kop__teks{ flex:1; }\n.kop__survei{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif;\n  font-size:11.5pt; font-weight:700; letter-spacing:.02em; }\n.kop__kantor{ font-size:9.5pt; color:var(--redup); }\n.kop__nomor{ text-align:right; font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; }\n.kop__nomor span{ display:block; font-size:7pt; letter-spacing:.14em; text-transform:uppercase; color:var(--redup); }\n.kop__nomor b{ font-size:12pt; font-variant-numeric:tabular-nums; letter-spacing:.01em; }\n\n/* Kartu identitas: satu-satunya tempat nama tampil besar. */\n.identitas{ break-inside:avoid; page-break-inside:avoid; border-left:3pt solid var(--bps); background:var(--pucat); padding:4mm 5mm; margin-bottom:6mm; }\n.identitas__nama{ font-size:16pt; font-weight:700; line-height:1.2; }\n.identitas__organization{ font-size:10.5pt; color:var(--redup); margin-top:.5mm; }\n.identitas__meta{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif;\n  font-size:8.5pt; color:var(--redup); margin-top:2.5mm; font-variant-numeric:tabular-nums; }\n\n/* Ringkasan: yang paling sering dicari admin, cukup satu layar di HP. */\n.ringkas{ break-inside:avoid; page-break-inside:avoid; display:grid; grid-template-columns:repeat(3,1fr); gap:0; margin-bottom:6mm;\n  border:.7pt solid var(--garis); border-radius:1mm; overflow:hidden; }\n.ringkas div{ padding:3.5mm 4mm; border-right:.7pt solid var(--garis); }\n.ringkas div:last-child{ border-right:none; }\n.ringkas span{ display:block; font-size:8pt; letter-spacing:.1em; text-transform:uppercase;\n  color:var(--redup); font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; margin-bottom:1mm; }\n.ringkas b{ font-size:15pt; font-variant-numeric:tabular-nums; }\n.ringkas small{ display:block; font-size:9pt; color:var(--redup); line-height:1.25; margin-top:.5mm; }\n\n/* Penanda blok: kode dan judul, dipisah garis penuh. */\n.blok{ break-after:avoid; page-break-after:avoid; display:flex; align-items:baseline; gap:3mm; border-bottom:.8pt solid var(--garis);\n  padding-bottom:1.5mm; margin:0 0 3.5mm; }\n.blok__kode{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:8pt;\n  font-weight:700; letter-spacing:.16em; color:var(--bps); }\n.blok__judul{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:10pt;\n  font-weight:700; flex:1; }\n.blok__kanan{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:9pt;\n  color:var(--redup); font-variant-numeric:tabular-nums; }\n\n/* Blok I: pasangan label-isi, garis rambut tipis. */\n.data{ width:100%; border-collapse:collapse; }\n.data td{ padding:2.4mm 0; border-bottom:.5pt dotted var(--garis); vertical-align:top; }\n.data td:first-child{ width:46mm; color:var(--redup); font-size:10pt;\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; }\n.data td:last-child{ font-weight:600; }\n.data tr:last-child td{ border-bottom:none; }\n\n/* Blok II, elemen tanda tangan: sepuluh kotak, yang dipilih terisi. */\n.indikator{ padding:2.6mm 0; border-bottom:.5pt dotted var(--garis);\n  break-inside:avoid; page-break-inside:avoid; }\n.indikator__baris{ display:flex; gap:2.5mm; align-items:baseline; margin-bottom:1.8mm; }\n.indikator:last-child{ border-bottom:none; }\n.indikator__no{ width:7mm; flex:none; text-align:right; font-size:10pt; font-weight:700; color:var(--bps);\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-variant-numeric:tabular-nums; }\n.indikator__teks{ flex:1; font-size:10.5pt; line-height:1.35; }\n.skala{ display:flex; gap:1.2mm; padding-left:9.5mm; }\n.kotak{ width:8.4mm; height:8.4mm; border:.7pt solid var(--garis); border-radius:1mm;\n  display:flex; align-items:center; justify-content:center;\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:10pt; font-weight:700;\n  color:#b6c4d1; font-variant-numeric:tabular-nums; }\n.kotak--isi{ background:var(--bps); border-color:var(--bps); color:#fff; }\n.kotak--alarm{ background:var(--alarm); border-color:var(--alarm); color:#fff; }\n.skala__kepala{ display:flex; gap:.8mm; margin-left:auto; }\n.skala__kepala span{ width:5.2mm; text-align:center; font-size:6.5pt; color:var(--redup);\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; }\n\n/* Blok III: satu catatan per kebutuhan data. */\n.kebutuhan{ break-inside:avoid; page-break-inside:avoid;\n  border:.6pt solid var(--garis); border-top:2pt solid var(--bps);\n  padding:3.5mm 4mm; margin-bottom:3.5mm; }\n.kebutuhan__judul{ font-size:11pt; font-weight:700; margin-bottom:2mm; }\n.kebutuhan__grid{ display:grid; grid-template-columns:1fr 1fr; gap:1.5mm 6mm; }\n.kebutuhan__grid div{ font-size:9pt; }\n.kebutuhan__grid span{ display:block; font-size:7.5pt; letter-spacing:.1em; text-transform:uppercase;\n  color:var(--redup); font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; }\n\n/* Blok IV: satu-satunya suara manusia di dokumen ini, diberi ruang. */\n.kutipan{ break-inside:avoid; page-break-inside:avoid; font-size:13pt; line-height:1.5; font-style:italic; padding:2mm 0 2mm 6mm;\n  border-left:2pt solid var(--bps); }\n.kutipan--kosong{ font-style:normal; font-size:10pt; color:var(--redup); border-left-color:var(--garis); }\n\n.pencacahan{ margin-top:6mm; }\n.jejak{ margin-top:8mm; padding-top:2.5mm; border-top:.5pt solid var(--garis);\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:7.5pt; color:var(--redup); }\n`;\n\n// --- Halaman 1: identitas + Blok I\nconst hal1 = '<section class=\"halaman\">' + kop() +\n  '<div class=\"identitas\">' +\n  '<div class=\"identitas__nama\">' + esc(r.nama || '(tanpa nama)') + '</div>' +\n  '<div class=\"identitas__organization\">' + esc(r.organization_nama || r.pekerjaan_label || '') + '</div>' +\n  '<div class=\"identitas__meta\">' + wita(r.created_at) +\n  ' &nbsp;&middot;&nbsp; pengisian ' + esc((Number(r.duration_seconds) / 60).toFixed(1)) + ' menit' +\n  ' &nbsp;&middot;&nbsp; ' + esc(r.email || '') + '</div>' +\n  '</div>' +\n  '<div class=\"ringkas\">' +\n  '<div><span>Rata-rata kepuasan</span><b>' + (rata === null ? '-' : rata.toFixed(1).replace('.', ',')) + '</b>' +\n    '<small>dari skala 10</small></div>' +\n  '<div><span>Indikator terendah</span><b>' + (terendah === null ? '-' : terendah) + '</b>' +\n    '<small>' + esc(indikatorTerendah()) + '</small></div>' +\n  '<div><span>Kebutuhan data</span><b>' + j.currentNeeds.length + '</b>' +\n    '<small>' + (kritikAda ? 'ada kritik dan saran' : 'tanpa kritik dan saran') + '</small></div>' +\n  '</div>' +\n  blokLabel('BLOK I', 'Keterangan respondent') +\n  '<table class=\"data\">' +\n  barisBlok1.map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v || '-') + '</td></tr>').join('') +\n  '</table></section>';\n\n// --- Halaman 2: Blok II\nconst kepalaSkala = '<span class=\"skala__kepala\">' +\n  Array.from({ length: 10 }, (_, i) => '<span>' + (i + 1) + '</span>').join('') + '</span>';\n\nconst hal2 = '<section class=\"halaman\">' + kop() +\n  blokLabel('BLOK II', 'Kepuasan terhadap pelayanan',\n    'rata-rata ' + (rata === null ? '-' : rata.toFixed(1).replace('.', ',')) + ' dari 10') +\n  indikator.map((i) => '<div class=\"indikator\">' +\n    '<div class=\"indikator__baris\"><span class=\"indikator__no\">' + esc(i.nomor) + '.</span>' +\n    '<span class=\"indikator__teks\">' + esc(i.teks) + '</span></div>' +\n    skala(i.nilai) + '</div>').join('') +\n  (terendah !== null && terendah < 10\n    ? '<p class=\"jejak\">Kotak oranye menandai nilai terendah yang diberikan respondent ini.</p>' : '') +\n  '</section>';\n\n// --- Halaman 3: Blok III\nconst hal3 = '<section class=\"halaman\">' + kop() +\n  blokLabel('BLOK III', 'Kebutuhan data', j.currentNeeds.length + ' kebutuhan') +\n  (j.currentNeeds.length ? j.currentNeeds.map((k, i) => '<div class=\"kebutuhan\">' +\n    '<div class=\"kebutuhan__judul\">' + (i + 1) + '. ' + text(k.nama_data) + '</div>' +\n    '<div class=\"kebutuhan__grid\">' +\n    '<div><span>Status perolehan</span>' + esc(k.status_perolehan_label || '-') + '</div>' +\n    '<div><span>Jenis sumber</span>' + esc(k.jenis_sumber_label || '-') + '</div>' +\n    '<div><span>Judul sumber</span>' + esc(k.judul_sumber || '-') + '</div>' +\n    '<div><span>Tahun sumber</span>' + esc(k.tahun_sumber || '-') + '</div>' +\n    '<div><span>Untuk perencanaan</span>' + esc(k.digunakan_pembangunan_label || '-') + '</div>' +\n    '<div><span>Kepuasan kualitas</span>' + esc(k.nilai_kualitas || '-') + ' dari 10</div>' +\n    '</div></div>').join('')\n    : '<p class=\"kutipan kutipan--kosong\">Respondent tidak mencantumkan kebutuhan data.</p>') +\n  '</section>';\n\n// --- Halaman 4: Blok IV + keterangan pencacahan\nconst kritik = (j.currentNotes && String(j.currentNotes.kritik_saran || '').trim()) || '';\nconst hal4 = '<section class=\"halaman\">' + kop() +\n  blokLabel('BLOK IV', 'Kritik dan saran') +\n  (kritik\n    ? '<blockquote class=\"kutipan\">&ldquo;' + text(kritik) + '&rdquo;</blockquote>'\n    : '<p class=\"kutipan kutipan--kosong\">Respondent tidak menuliskan kritik atau saran.</p>') +\n  '<div class=\"pencacahan\">' + blokLabel('', 'Keterangan pencacahan') +\n  '<table class=\"data\">' +\n  [['Kode wilayah', r.kode_wilayah], ['Nomor urut', r.nomor_urut],\n   ['Pencacah', r.pencacah], ['Pemeriksa', r.pemeriksa],\n   ['Versi aplikasi', r.app_version]]\n    .map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v || '-') + '</td></tr>').join('') +\n  '</table></div>' +\n  '<p class=\"jejak\">Dokumen ini dihasilkan otomatis dari jawaban respondent. ' +\n  'Isinya memuat data pribadi dan hanya untuk keperluan internal regional office.</p>' +\n  '</section>';\n\nconst questionnaireHtml = '<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\">' +\n  '<title>form 26 ' + esc(j.responseId) + '</title><style>' + cssQuestionnaire + '</style></head><body>' +\n  hal1 + hal2 + hal3 + hal4 + '</body></html>';\n\n// ---------------------------------------------------------- Tanda terima\nconst cssTerima = `\n:root{ --bps:#38bdf8; --tinta:#10202e; --redup:#5b6b7a; --garis:#c9d6e2; --pucat:#eef5fb; }\n@page{ size:A4 portrait; margin:16mm 18mm; }\n@media screen{\n  body{ background:#dfe6ec; padding:6mm 0; }\n  .lembar{ width:210mm; min-height:297mm; margin:0 auto; padding:16mm 18mm;\n    background:#fff; box-shadow:0 1mm 5mm rgba(16,32,46,.22); }\n}\n*{ box-sizing:border-box; }\nhtml,body{ margin:0; padding:0; }\nbody{ font-family:'Liberation Serif','DejaVu Serif','Times New Roman',Times,serif;\n  color:var(--tinta); font-size:11pt; line-height:1.5;\n  -webkit-print-color-adjust:exact; print-color-adjust:exact; }\n\n.kop{ display:flex; align-items:center; gap:3.5mm; border-bottom:1.6pt solid var(--bps);\n  padding-bottom:2.5mm; margin-bottom:7mm; }\n.logo{ width:12mm; height:12mm; flex:none; }\n.kop b{ display:block; font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif;\n  font-size:11pt; letter-spacing:.02em; }\n.kop span{ font-size:9.5pt; color:var(--redup); }\n\n.eyebrow{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:8pt;\n  font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--bps); }\nh1{ font-size:18pt; line-height:1.2; margin:1.5mm 0 5mm; font-weight:700; }\n\n/* Nomor respons: satu-satunya hal yang benar-benar dipakai respondent nanti. */\n.nomor{ border:.8pt solid var(--garis); border-left:3.5pt solid var(--bps);\n  background:var(--pucat); padding:4mm 5mm; margin-bottom:5.5mm; }\n.nomor span{ display:block; font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif;\n  font-size:7.5pt; letter-spacing:.16em; text-transform:uppercase; color:var(--redup); }\n.nomor b{ display:block; font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif;\n  font-size:21pt; font-weight:700; letter-spacing:.03em; font-variant-numeric:tabular-nums;\n  margin-top:1mm; }\n\n.rincian{ width:100%; border-collapse:collapse; margin-bottom:5.5mm; }\n.rincian td{ padding:1.6mm 0; border-bottom:.5pt dotted var(--garis); vertical-align:top; }\n.rincian td:first-child{ width:30mm; color:var(--redup); font-size:9.5pt;\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; }\n.rincian tr:last-child td{ border-bottom:none; }\n\n.judul-kecil{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:8pt;\n  font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--bps);\n  border-bottom:.8pt solid var(--garis); padding-bottom:1.5mm; margin-bottom:3mm; }\n.cari{ margin:0 0 6mm; padding:0; list-style:none; }\n.cari li{ padding:1.5mm 0; border-bottom:.5pt dotted var(--garis); }\n.cari li:last-child{ border-bottom:none; }\n.cari b{ display:block; font-size:10.5pt; line-height:1.3; }\n.cari__sisa{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:9pt; color:var(--redup); }\n.cari small{ font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:9pt;\n  color:var(--redup); }\n\n.penutup{ font-size:10pt; margin:0 0 0; }\n.jejak{ margin-top:4.5mm; padding-top:2.5mm; border-top:.5pt solid var(--garis);\n  font-family:'Liberation Sans','DejaVu Sans',Arial,sans-serif; font-size:7.5pt;\n  color:var(--redup); line-height:1.35; }\n`;\n\n// Tanda terima adalah bukti pengisian, bukan laporan. Daftar dibatasi tiga supaya\n// tingginya punya batas atas dan A5 dijamin satu halaman berapa pun jawabannya.\n// Daftar lengkapnya dikirim di badan e-mail, yang tidak punya batas tata letak.\nconst BATAS_DAFTAR = 3;\nconst tampil = j.currentNeeds.slice(0, BATAS_DAFTAR);\nconst sisa = j.currentNeeds.length - tampil.length;\nconst daftarCari = j.currentNeeds.length\n  ? '<div class=\"judul-kecil\">Data yang Anda cari</div><ul class=\"cari\">' +\n    tampil.map((k) => '<li><b>' + esc(k.nama_data) + '</b><small>' +\n      esc(k.status_perolehan_label || 'status tidak dicatat') + '</small></li>').join('') +\n    (sisa > 0 ? '<li class=\"cari__sisa\">dan ' + sisa + ' kebutuhan data lainnya, ' +\n      'selengkapnya ada di e-mail ini</li>' : '') +\n    '</ul>'\n  : '';\n\nconst receiptHtml = '<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\">' +\n  '<title>Tanda terima ' + esc(j.responseId) + '</title><style>' + cssTerima + '</style></head><body>' +\n  '<div class=\"lembar\">' +\n  '<header class=\"kop\">' + logoInline() +\n  '<div><b>government statistical office</b><span>Kota Sample City</span></div></header>' +\n  '<div class=\"eyebrow\">Tanda terima</div>' +\n  '<h1>user-needs survey ' + esc(new Date().getFullYear()) + '</h1>' +\n  '<div class=\"nomor\"><span>Nomor respons</span><b>' + esc(j.responseId) + '</b></div>' +\n  '<table class=\"rincian\">' +\n  '<tr><td>Diterima</td><td>' + wita(r.created_at) + '</td></tr>' +\n  '<tr><td>Atas nama</td><td>' + esc(r.nama || '-') + '</td></tr>' +\n  '<tr><td>Layanan</td><td>' + layanan('JENIS_LAYANAN') + '</td></tr>' +\n  '<tr><td>Sarana</td><td>' + layanan('SARANA_LAYANAN') + '</td></tr>' +\n  '</table>' +\n  daftarCari +\n  '<p class=\"penutup\">Terima kasih sudah meluangkan waktu mengisi survei ini. ' +\n  'Masukan Anda dipakai regional office untuk memperbaiki pelayanan dan menyusun ' +\n  'data yang benar-benar dibutuhkan.</p>' +\n  '<p class=\"jejak\">Simpan response number di atas bila Anda perlu menghubungi petugas ' +\n  'mengenai pengisian ini. Dokumen ini adalah bukti pengisian survei, bukan publikasi ' +\n  'statistik resmi. Jawaban Anda dirahasiakan sesuai Undang-Undang Statistik.</p>' +\n  '</div></body></html>';\n\n// --------------------------------------------------------------- keluaran\nconst receiptFileName = 'survey form-' + j.responseId + '-tanda-terima';\nconst questionnaireFileName = 'survey form-' + j.responseId + '-questionnaire';\nconst receiptSubject = '[UAT survey form] Tanda terima ' + j.responseId;\n\n// Daftar lengkap kebutuhan data dikirim di badan e-mail: tidak ada batas tata letak\n// di sini, sedangkan PDF sengaja dibatasi tiga supaya dijamin satu halaman.\nconst GAYA_EMAIL = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222222';\nconst GAYA_LABEL = 'padding:3px 14px 3px 0;color:#555555;vertical-align:top;white-space:nowrap';\nconst GAYA_NILAI = 'padding:3px 0;vertical-align:top';\n\n// Pasangan label-nilai dirakit sebagai tabel, bukan deretan <p>, supaya klien e-mail tidak\n// menyisipkan baris kosong di antara setiap keterangan.\nconst barisEmail = (pasangan) => '<table cellpadding=\"0\" cellspacing=\"0\" style=\"margin:14px 0\"><tbody>' +\n  pasangan.filter((p) => p[1]).map((p) => '<tr><td style=\"' + GAYA_LABEL + '\">' + esc(p[0]) +\n    '</td><td style=\"' + GAYA_NILAI + '\">' + p[1] + '</td></tr>').join('') +\n  '</tbody></table>';\n\nconst daftarEmail = (j.currentNeeds || []).length\n  ? '<p style=\"margin:16px 0 6px\"><b>Data yang Anda cari (' + j.currentNeeds.length + ')</b></p>' +\n    '<ol style=\"margin:0;padding-left:22px\">' +\n    j.currentNeeds.map((k) => '<li style=\"margin-bottom:5px\">' + esc(k.nama_data) +\n      '<br><span style=\"color:#555555\">Status: ' +\n      esc(k.status_perolehan_label || 'tidak dicatat') + '</span></li>').join('') +\n    '</ol>'\n  : '';\n\nconst receiptEmailHtml = '<div style=\"' + GAYA_EMAIL + '\">' +\n  '<p>Yth. ' + esc(r.nama || 'Bapak/Ibu') + ',</p>' +\n  '<p>Terima kasih. Pengisian user-needs survey 2026 pada government statistical office ' +\n  'Kota Sample City telah kami terima.</p>' +\n  barisEmail([\n    ['Nomor respons', '<b>' + esc(j.responseId) + '</b>'],\n    ['Waktu pengisian', wita(r.created_at)]\n  ]) +\n  daftarEmail +\n  '<p style=\"margin-top:16px\">Tanda terima resmi terlampir sebagai berkas PDF. Simpan nomor ' +\n  'respons di atas bila Anda perlu menghubungi petugas mengenai pengisian ini.</p>' +\n  '<p style=\"margin-top:22px;color:#555555\">Hormat kami,<br>' +\n  'Pelayanan Statistik Terpadu<br>government statistical office Kota Sample City</p>' +\n  '</div>';\n\n// Badan e-mail admin ikut dirakit di sini, bukan di ekspresi node Gmail, supaya isinya\n// bisa diuji di luar n8n. Tautan arsip Drive ditambahkan node Gmail karena URL-nya baru\n// diketahui setelah unggahan selesai.\nconst managerEmailHtml = '<div style=\"' + GAYA_EMAIL + '\">' +\n  '<p>Ada pengisian survey form Digital baru.</p>' +\n  barisEmail([\n    ['Nomor respons', '<b>' + esc(j.responseId) + '</b>'],\n    ['Nama pengisi', esc(r.nama || '')],\n    ['Organization', esc(r.organization_nama || '')],\n    ['Waktu pengisian', wita(r.created_at)],\n    ['Rata-rata kepuasan', rata === null ? '-' : esc(rata.toFixed(1).replace('.', ',')) + ' dari 10'],\n    ['Kebutuhan data', String((j.currentNeeds || []).length)]\n  ]) +\n  '<p>Questionnaire terisi terlampir sebagai berkas PDF.</p>' +\n  '</div>';\n\nreturn [{\n  json: {\n    ...j,\n    receiptFileName,\n    questionnaireFileName,\n    receiptSubject,\n    receiptEmailHtml,\n    managerEmailHtml\n  },\n  binary: {\n    receiptHtml: await this.helpers.prepareBinaryData(Buffer.from(receiptHtml, 'utf8'), 'index.html', 'text/html'),\n    questionnaireHtml: await this.helpers.prepareBinaryData(Buffer.from(questionnaireHtml, 'utf8'), 'index.html', 'text/html')\n  }\n}];"
+      },
+      "id": "741386f1-922c-4763-a980-e0d1c2252a03",
+      "name": "Build HTML documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "587a915a-486d-4848-841b-fef4e8b7101e",
+              "leftValue": "={{ $json.receiptStatus === 'DONE' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "86dbdf04-5dd6-4f58-bacb-259c07fe981a",
+      "name": "Receipt already complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3680,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json, binary: $input.first().binary }];"
+      },
+      "id": "c1ad148e-e8b0-40ef-8b98-b7096f54413f",
+      "name": "Skip receipt rendering",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gotenberg:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "receiptHtml"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "receiptPdf"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "a1ff6321-cdd3-4d6d-b385-a47b529bc6be",
+      "name": "Render receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3920,
+        220
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Gotenberg internal Docker network; input HTML is static and JavaScript-free."
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Build HTML documents').first();\nconst rendered = $input.first();\nreturn [{ json: source.json, binary: {\n  // Gotenberg mengembalikan biner bernama UUID, dan node Gmail melampirkannya apa adanya.\n  // Namanya diganti di sini supaya penerima menerima berkas yang bisa dikenali.\n  receiptPdf: Object.assign({}, rendered.binary.receiptPdf, {\n    fileName: (source.json.receiptFileName || 'tanda-terima') + '.pdf'\n  }),\n  questionnaireHtml: source.binary.questionnaireHtml,\n  reportHtml: source.binary.reportHtml\n} }];"
+      },
+      "id": "8a4460b3-0aec-4b09-b9f0-305579a9d9f2",
+      "name": "Keep receipt render",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4160,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.respondentt.email }}",
+        "subject": "={{ $json.receiptSubject }}",
+        "emailType": "html",
+        "message": "={{ $json.receiptEmailHtml }}",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "receiptPdf"
+              }
+            ]
+          }
+        }
+      },
+      "id": "e333b23a-9101-49f5-bf37-469f231e457c",
+      "name": "Send receipt email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4400,
+        220
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Keep receipt render').first();\nconst mail = $input.first().json || {};\nreturn [{\n  json: { ...source.json, receiptStatus: 'DONE', receiptMessageId: String(mail.id || mail.messageId || '') },\n  binary: source.binary\n}];"
+      },
+      "id": "09f17159-275f-41f6-afca-3bea28ff722a",
+      "name": "Mark receipt sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Mark receipt sent').first();\nconst row = source.json.ledgerRow.slice();\nconst index = source.json.ledgerIndex;\nconst now = new Date().toISOString();\nrow[index.updated_at] = now;\nrow[index.receipt_status] = 'DONE';\nrow[index.receipt_message_id] = source.json.receiptMessageId;\n\n\n\nreturn [{ json: { ...source.json, ledgerRow: row, rowValues: row, rowNumber: source.json.rowNumber }, binary: source.binary }];"
+      },
+      "id": "784c53fa-09fe-47aa-8f72-f7b05595a5b2",
+      "name": "Prepare ledger receipt update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4880,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/PDF_LEDGER!A{{$json.rowNumber}}:V{{$json.rowNumber}}?valueInputOption=RAW",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.rowValues] }) }}",
+        "options": {}
+      },
+      "id": "634c4b8a-b626-4eed-b638-9a8f0d897995",
+      "name": "Update PDF_LEDGER - receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5120,
+        220
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Prepare ledger receipt update').first();\nreturn [{ json: source.json, binary: source.binary }];"
+      },
+      "id": "abeaaa24-334f-4476-a9d2-33053d485f48",
+      "name": "After receipt ledger update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5360,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "892eb536-0ab9-4384-87c1-29ae0961edcf",
+              "leftValue": "={{ $json.questionnaireStatus === 'DONE' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3a4f9197-dcc4-41e4-aabc-99187d9a183c",
+      "name": "Questionnaire already complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5600,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json, binary: $input.first().binary }];"
+      },
+      "id": "c6786115-badc-43b4-85a5-72fc6deaece2",
+      "name": "Skip questionnaire rendering",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gotenberg:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "questionnaireHtml"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "questionnairePdf"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "c49cdbcb-0ae1-49ff-bc83-86a4c16294ae",
+      "name": "Render questionnaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5840,
+        220
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Gotenberg internal Docker network; input HTML is static and JavaScript-free."
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('After receipt ledger update').first();\nconst rendered = $input.first();\nreturn [{ json: source.json, binary: { questionnairePdf: Object.assign({}, rendered.binary.questionnairePdf, { fileName: (source.json.questionnaireFileName || 'questionnaire') + '.pdf' }) } }];"
+      },
+      "id": "638aaa9a-ee77-4ed2-b640-21551d3a7b8a",
+      "name": "Keep questionnaire render",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "inputDataFieldName": "questionnairePdf",
+        "name": "={{ $json.questionnaireFileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.questionnaireFolderId }}"
+        },
+        "options": {}
+      },
+      "id": "724dded0-567e-49fd-959c-562b403d08bc",
+      "name": "Upload questionnaire PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        6320,
+        220
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Keep questionnaire render').first();\nconst upload = $input.first().json || {};\nreturn [{\n  json: {\n    ...source.json,\n    questionnaireStatus: 'DONE',\n    questionnaireFileId: String(upload.id || ''),\n    questionnaireFileUrl: String(upload.webViewLink || (upload.id ? 'https://drive.google.com/file/d/' + upload.id + '/view' : ''))\n  },\n  binary: source.binary\n}];"
+      },
+      "id": "71760a67-1159-4654-9fef-400b0a8fb881",
+      "name": "Mark questionnaire uploaded",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6560,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Mark questionnaire uploaded').first();\nconst row = source.json.ledgerRow.slice();\nconst index = source.json.ledgerIndex;\nconst now = new Date().toISOString();\nrow[index.updated_at] = now;\nrow[index.questionnaire_status] = 'DONE';\n\nrow[index.questionnaire_file_id] = source.json.questionnaireFileId; row[index.questionnaire_file_url] = source.json.questionnaireFileUrl;\n\n\nreturn [{ json: { ...source.json, ledgerRow: row, rowValues: row, rowNumber: source.json.rowNumber }, binary: source.binary }];"
+      },
+      "id": "c887b381-a8ab-440e-9c38-8da27391885d",
+      "name": "Prepare ledger questionnaire update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6800,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/PDF_LEDGER!A{{$json.rowNumber}}:V{{$json.rowNumber}}?valueInputOption=RAW",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.rowValues] }) }}",
+        "options": {}
+      },
+      "id": "9fbe8171-7cfa-4d27-94c0-2c3a7dec4203",
+      "name": "Update PDF_LEDGER - questionnaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        7040,
+        220
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Prepare ledger questionnaire update').first();\nreturn [{ json: source.json, binary: source.binary }];"
+      },
+      "id": "f81fdf03-78ef-411d-9df3-6aa7f7973fad",
+      "name": "After questionnaire ledger update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7280,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.questionnaireFileId }}"
+        },
+        "options": {
+          "binaryPropertyName": "questionnairePdf"
+        }
+      },
+      "id": "d270fbd1-28e7-40ab-9818-915bf3179f88",
+      "name": "Download existing questionnaire PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        8000,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json, binary: $input.first().binary }];"
+      },
+      "id": "e675108c-7eb9-4ecb-bfa5-e079f1c27efb",
+      "name": "After existing questionnaire download",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c8461307-a2cc-45dd-8726-3f3fbc3e89c4",
+              "leftValue": "={{ $json.managerEmailStatus === 'DONE' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8157d607-0075-43fe-8788-0ebe9b838dd7",
+      "name": "Manager email already complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        9440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json, binary: $input.first().binary }];"
+      },
+      "id": "a527f316-d91d-40dc-b51b-59c7f550bab6",
+      "name": "Skip manager email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.manager_email }}",
+        "subject": "={{ '[UAT survey form] Questionnaire terisi ' + $json.responseId }}",
+        "emailType": "html",
+        "message": "={{ $json.managerEmailHtml + ($json.questionnaireFileUrl ? '<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px\"><p><a href=\"' + $json.questionnaireFileUrl + '\">Buka salinan arsip di Google Drive</a></p></div>' : '') }}",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "questionnairePdf"
+              }
+            ]
+          }
+        }
+      },
+      "id": "0ac18da9-d8c7-4d50-afe6-f9ddfadee539",
+      "name": "Send manager email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        9680,
+        220
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Dua jalur bertemu di sini: pengisian baru lewat \"After questionnaire ledger update\",\n// pengisian yang questionnairenya sudah pernah dibuat lewat \"After existing questionnaire download\".\n// Mengambil state dari node yang salah membuat kolom ledger tertimpa kosong.\nlet source;\ntry {\n  source = $('After questionnaire ledger update').first();\n} catch (e) {\n  source = $('After existing questionnaire download').first();\n}\nconst mail = $input.first().json || {};\nreturn [{\n  json: { ...source.json, managerEmailStatus: 'DONE', managerMessageId: String(mail.id || mail.messageId || '') },\n  binary: source.binary\n}];"
+      },
+      "id": "e2cca4ec-f8f2-4a64-b6b8-5edf1225353d",
+      "name": "Mark manager sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9920,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Mark manager sent').first();\nconst row = source.json.ledgerRow.slice();\nconst index = source.json.ledgerIndex;\nconst now = new Date().toISOString();\nrow[index.status] = 'DONE';\nrow[index.updated_at] = now;\nrow[index.processed_at] = now;\nrow[index.manager_email_status] = 'DONE';\nrow[index.manager_message_id] = source.json.managerMessageId;\nrow[index.error_step] = '';\nrow[index.error_code] = '';\nrow[index.error_message] = '';\nreturn [{ json: { ...source.json, ledgerRow: row, rowValues: row, rowNumber: source.json.rowNumber }, binary: source.binary }];"
+      },
+      "id": "803df640-6778-424d-8b3d-1af2740da75d",
+      "name": "Prepare final ledger update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10160,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/PDF_LEDGER!A{{$json.rowNumber}}:V{{$json.rowNumber}}?valueInputOption=RAW",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.rowValues] }) }}",
+        "options": {}
+      },
+      "id": "e293c347-2836-4479-82c5-78c13dfbf979",
+      "name": "Update PDF_LEDGER - final",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10400,
+        220
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  ok: true,\n  status: 'DONE',\n  response_id: $json.responseId,\n  receipt_status: $json.receiptStatus,\n  questionnaire_status: $json.questionnaireStatus,\n  manager_email_status: $json.managerEmailStatus,\n  questionnaire_file_url: $json.questionnaireFileUrl || ''\n} }];"
+      },
+      "id": "e2b53a20-91a1-44d0-99c0-c6c85c77008a",
+      "name": "Final result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10640,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ [$json.event, $json.response_id, $json.submission_uuid, $json.app_version, String($json.sent_at_epoch_ms), $json.nonce].join('\\n') }}",
+        "dataPropertyName": "computed_signature",
+        "encoding": "hex"
+      },
+      "id": "7c9d9d95-7b61-4a8d-9e1c-6bf8c0a1d8e2",
+      "name": "Compute HMAC",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        100
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_CRYPTO_CREDENTIAL_ID",
+          "name": "survey form UAT Webhook HMAC"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json;\n\nfunction invalid(httpStatus, error) {\n  return [{ json: { ...input, valid: false, http_status: httpStatus, auth_error: error } }];\n}\n\nif (!input.valid || !input.is_webhook) return [{ json: input }];\n\nconst supplied = String(input.signature || '').toLowerCase();\nconst expected = String(input.computed_signature || '').toLowerCase();\nif (!/^[0-9a-f]{64}$/.test(supplied) || !/^[0-9a-f]{64}$/.test(expected) ||\n    supplied.length !== expected.length) {\n  return invalid(401, 'invalid_signature');\n}\n\nlet difference = 0;\nfor (let i = 0; i < expected.length; i++) {\n  difference |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);\n}\nif (difference !== 0) return invalid(401, 'invalid_signature');\nreturn [{ json: { ...input, valid: true, http_status: 202, auth_error: '' } }];"
+      },
+      "id": "e0be5f55-1836-4f23-9c54-dce5b8bc7df4",
+      "name": "Verify HMAC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID/values/CONFIG!A:B?majorDimension=ROWS",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "d4cc8a38-8d6d-4c58-9d92-5ef8f4e1c0b9",
+      "name": "Read CONFIG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        80,
+        -140
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Authorize Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize Webhook": {
+      "main": [
+        [
+          {
+            "node": "Compute HMAC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate UAT configuration": {
+      "main": [
+        [
+          {
+            "node": "Read PDF_LEDGER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF_LEDGER": {
+      "main": [
+        [
+          {
+            "node": "Claim PDF_LEDGER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim PDF_LEDGER": {
+      "main": [
+        [
+          {
+            "node": "Claim needs append?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim needs append?": {
+      "main": [
+        [
+          {
+            "node": "Append PDF_LEDGER",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update existing PDF_LEDGER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append PDF_LEDGER": {
+      "main": [
+        [
+          {
+            "node": "Prepare appended ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare appended ledger": {
+      "main": [
+        [
+          {
+            "node": "Claimed context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update existing PDF_LEDGER": {
+      "main": [
+        [
+          {
+            "node": "Prepare existing ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare existing ledger": {
+      "main": [
+        [
+          {
+            "node": "Claimed context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed context": {
+      "main": [
+        [
+          {
+            "node": "Read RESPONDEN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read RESPONDEN": {
+      "main": [
+        [
+          {
+            "node": "Read LAYANAN_RESPONDEN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read LAYANAN_RESPONDEN": {
+      "main": [
+        [
+          {
+            "node": "Read KEPUASAN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read KEPUASAN": {
+      "main": [
+        [
+          {
+            "node": "Read KEBUTUHAN_DATA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read KEBUTUHAN_DATA": {
+      "main": [
+        [
+          {
+            "node": "Read CATATAN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CATATAN": {
+      "main": [
+        [
+          {
+            "node": "Read FORMULIR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read FORMULIR": {
+      "main": [
+        [
+          {
+            "node": "Build report model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build report model": {
+      "main": [
+        [
+          {
+            "node": "Ensure archive folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure archive folders": {
+      "main": [
+        [
+          {
+            "node": "Build HTML documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HTML documents": {
+      "main": [
+        [
+          {
+            "node": "Receipt already complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receipt already complete?": {
+      "main": [
+        [
+          {
+            "node": "Skip receipt rendering",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render receipt": {
+      "main": [
+        [
+          {
+            "node": "Keep receipt render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep receipt render": {
+      "main": [
+        [
+          {
+            "node": "Send receipt email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send receipt email": {
+      "main": [
+        [
+          {
+            "node": "Mark receipt sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark receipt sent": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger receipt update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare ledger receipt update": {
+      "main": [
+        [
+          {
+            "node": "Update PDF_LEDGER - receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update PDF_LEDGER - receipt": {
+      "main": [
+        [
+          {
+            "node": "After receipt ledger update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip receipt rendering": {
+      "main": [
+        [
+          {
+            "node": "Questionnaire already complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "After receipt ledger update": {
+      "main": [
+        [
+          {
+            "node": "Questionnaire already complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Questionnaire already complete?": {
+      "main": [
+        [
+          {
+            "node": "Skip questionnaire rendering",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render questionnaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render questionnaire": {
+      "main": [
+        [
+          {
+            "node": "Keep questionnaire render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep questionnaire render": {
+      "main": [
+        [
+          {
+            "node": "Upload questionnaire PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload questionnaire PDF": {
+      "main": [
+        [
+          {
+            "node": "Mark questionnaire uploaded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark questionnaire uploaded": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger questionnaire update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare ledger questionnaire update": {
+      "main": [
+        [
+          {
+            "node": "Update PDF_LEDGER - questionnaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update PDF_LEDGER - questionnaire": {
+      "main": [
+        [
+          {
+            "node": "After questionnaire ledger update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip questionnaire rendering": {
+      "main": [
+        [
+          {
+            "node": "Download existing questionnaire PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "After questionnaire ledger update": {
+      "main": [
+        [
+          {
+            "node": "Manager email already complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manager email already complete?": {
+      "main": [
+        [
+          {
+            "node": "Skip manager email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send manager email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip manager email": {
+      "main": [
+        [
+          {
+            "node": "Final result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send manager email": {
+      "main": [
+        [
+          {
+            "node": "Mark manager sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark manager sent": {
+      "main": [
+        [
+          {
+            "node": "Prepare final ledger update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare final ledger update": {
+      "main": [
+        [
+          {
+            "node": "Update PDF_LEDGER - final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update PDF_LEDGER - final": {
+      "main": [
+        [
+          {
+            "node": "Final result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute HMAC": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC": {
+      "main": [
+        [
+          {
+            "node": "Webhook response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Continue after response?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CONFIG": {
+      "main": [
+        [
+          {
+            "node": "Validate UAT configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue after response?": {
+      "main": [
+        [
+          {
+            "node": "Read CONFIG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Download existing questionnaire PDF": {
+      "main": [
+        [
+          {
+            "node": "After existing questionnaire download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "After existing questionnaire download": {
+      "main": [
+        [
+          {
+            "node": "Manager email already complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "REPLACE_WITH_ERROR_WORKFLOW_ID",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "availableInMCP": false,
+    "timezone": "Asia/Makassar"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

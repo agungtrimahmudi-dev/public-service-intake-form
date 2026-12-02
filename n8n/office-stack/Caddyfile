@@ -1,0 +1,21 @@
+# Gerbang penyaring. Satu-satunya layanan yang menghadap terowongan.
+#
+# Tanpa berkas ini, ngrok akan meneruskan seluruh n8n ke internet, termasuk
+# halaman masuknya. Yang boleh lewat hanya satu alamat webhook; sisanya 404.
+
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	@webhook path /webhook/skd-2026-uat-report
+
+	handle @webhook {
+		reverse_proxy n8n:5678
+	}
+
+	handle {
+		respond "tidak ada di sini" 404
+	}
+}

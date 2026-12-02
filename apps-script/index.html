@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <?!= include('styles'); ?>
+</head>
+<body>
+  <?!= include('logo'); ?>
+
+  <div id="app" class="app"></div>
+
+  <script>
+    // Konfigurasi tampilan dari server. Tidak memuat ID spreadsheet maupun kunci API.
+    window.__BOOTSTRAP__ = <?!= bootstrap ?>;
+  </script>
+
+  <?!= include('shared_def'); ?>
+  <?!= include('shared_rules'); ?>
+  <?!= include('components'); ?>
+  <?!= include('app.js'); ?>
+</body>
+</html>

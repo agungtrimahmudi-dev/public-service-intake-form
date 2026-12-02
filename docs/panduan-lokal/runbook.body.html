@@ -1,0 +1,689 @@
+<!-- judul: survey form Digital - Runbook Pemasangan Server Kantor -->
+<!-- halaman: A4 portrait -->
+<style>
+/* Dokumen mengalir: tiap bagian mulai di halaman baru, tetapi boleh memakai lebih dari
+   satu halaman bila isinya panjang. Tinggi yang dipatok mati membuat isi terpotong. */
+@page{size:A4 portrait;margin:17mm 18mm 19mm}
+.hal{page-break-before:always}
+.hal:first-of-type{page-break-before:avoid}
+.kaki{display:none}
+.sampul{background:var(--aksen);color:#fff;display:flex;flex-direction:column;
+  justify-content:center;min-height:248mm;padding:0 18mm;border-radius:8px}
+.sampul h1{font-size:27pt;line-height:1.2}
+.sampul .garis{width:36mm;height:4px;background:#7fb0e8;margin:6mm 0}
+.sampul p{font-size:11pt;color:#cfe1f7}
+.sampul .meta{margin-top:12mm;font-size:9.5pt;color:#9fc4ec;line-height:1.7}
+h2{font-size:15pt;color:var(--aksen);margin:0 0 2mm;padding-bottom:2mm;
+  border-bottom:2px solid var(--aksen)}
+h2 .no{color:var(--garis);margin-right:4mm}
+h3{font-size:11pt;margin:6mm 0 2mm;color:var(--tinta)}
+p{margin-bottom:3mm}
+ul,ol{margin:0 0 3mm 5.5mm}
+li{margin-bottom:1.8mm}
+pre{margin:2.5mm 0 4mm}
+table{margin:2mm 0 4mm}
+.intro{color:var(--lembut);font-size:10pt;margin-bottom:5mm}
+.kotak{border:1px solid var(--garis);border-radius:5px;padding:4mm 5mm;margin:3mm 0;
+  background:#fbfcfe;break-inside:avoid}
+.awas{background:#fffbeb;border-left:4px solid var(--tanda);border-radius:0 5px 5px 0;
+  padding:4mm 5mm;margin:3mm 0;break-inside:avoid}
+.stop{background:#fef2f2;border-left:4px solid #991b1b;border-radius:0 5px 5px 0;
+  padding:4mm 5mm;margin:3mm 0;break-inside:avoid}
+.bukti{background:#f0fdf4;border-left:4px solid var(--aman);border-radius:0 5px 5px 0;
+  padding:4mm 5mm;margin:3mm 0;break-inside:avoid}
+.bukti b,.awas b,.stop b{display:block;margin-bottom:1.5mm}
+.isian{display:inline-block;min-width:38mm;border-bottom:1px solid var(--lembut);
+  height:4.5mm}
+.daftar td:first-child{width:9mm;text-align:center;color:var(--lembut)}
+</style>
+
+<section class="hal sampul">
+  <h1>Runbook pemasangan<br>pelaporan survey form Digital<br>di komputer kantor</h1>
+  <div class="garis"></div>
+  <p>Panduan teknis untuk petugas yang memasang. Setiap langkah disertai cara
+     memastikan langkah itu benar-benar berhasil, bukan sekadar tampak berhasil.</p>
+  <div class="meta">
+    government statistical office Kota Sample City<br>
+    user-needs survey 2026 (form 26)<br>
+    Versi 1, 18 Agustus 2026<br>
+    Pendamping dokumen "Ringkasan keputusan"
+  </div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">00</span>Sebelum mulai</h2>
+  <p class="intro">Bacalah halaman ini sampai habis sebelum memasang apa pun. Sebagian isinya
+     dapat membatalkan rencana pemasangan, dan lebih murah diketahui sekarang.</p>
+
+  <h3>Yang dipasang</h3>
+  <p>Dua layanan pada satu komputer kantor:</p>
+  <ul>
+    <li><b>n8n</b>, mengatur urutan kerja pelaporan.</li>
+    <li><b>Gotenberg</b>, mengubah halaman HTML menjadi PDF. Mesinnya Chromium.</li>
+  </ul>
+
+  <h3>Yang tidak dipasang, dan tidak boleh disentuh</h3>
+  <ul>
+    <li>Formulir pengisian di Google Apps Script. Alamatnya tidak berubah, QR yang sudah
+        dicetak tetap berlaku.</li>
+    <li>Spreadsheet <code>SURVEY_DATABASE 2026</code> beserta seluruh isinya.</li>
+    <li>Folder arsip di Google Drive dan akun Gmail pengirim.</li>
+  </ul>
+
+  <div class="stop">
+    <b>Batas yang tidak bisa dilanggar</b>
+    Google Apps Script hanya berjalan di infrastruktur Google. Formulirnya tidak dapat
+    dipindahkan ke komputer kantor dengan cara apa pun. Bila yang diminta adalah seluruh
+    sistem lepas dari Google, dokumen ini bukan jawabannya, dan pekerjaannya adalah menulis
+    ulang aplikasi, bukan memasang.
+  </div>
+
+  <h3>Perkiraan waktu</h3>
+  <table>
+    <tr><th>Tahap</th><th style="width:26mm">Perkiraan</th></tr>
+    <tr><td>Daftar periksa perangkat (bagian 01)</td><td>30 menit</td></tr>
+    <tr><td>Pasang Docker dan susun layanan (02 sampai 04)</td><td>60 sampai 90 menit</td></tr>
+    <tr><td>Kredensial Google dan impor workflow (05 sampai 07)</td><td>45 menit</td></tr>
+    <tr><td>Pemicu, uji asap, verifikasi (08 sampai 09)</td><td>45 menit</td></tr>
+    <tr><td>Pemberitahuan, nyala otomatis, pencadangan (10 sampai 12)</td><td>45 menit</td></tr>
+  </table>
+
+  <div class="awas">
+    <b>Kerjakan di luar jam layanan</b>
+    Selama pemasangan, susunan lama di VPS sengaja dibiarkan hidup. Jangan mematikannya
+    sebelum bagian 09 lulus. Bila keduanya menyala bersamaan dan sama-sama memakai pemicu
+    langsung, lembar kendali <code>PDF_LEDGER</code> tetap mencegah PDF dan e-mail ganda,
+    tetapi tetap catat waktunya agar hasil uji tidak tertukar.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>1</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">01</span>Daftar periksa perangkat</h2>
+  <p class="intro">Isi seluruh kolom sebelum melangkah. Ini bukan formalitas: tiga baris
+     pertama dapat menghentikan rencana, dan baris jaringan menentukan pilihan pemicu
+     pada bagian 08.</p>
+
+  <table class="daftar">
+    <tr><th>#</th><th>Yang diperiksa</th><th style="width:52mm">Hasil</th></tr>
+    <tr><td>1</td><td>Edisi dan versi Windows</td><td><span class="isian"></span></td></tr>
+    <tr><td>2</td><td>Virtualisasi aktif di BIOS, dan WSL2 boleh dipasang</td><td><span class="isian"></span></td></tr>
+    <tr><td>3</td><td>Ada hak administrator untuk memasang perangkat lunak</td><td><span class="isian"></span></td></tr>
+    <tr><td>4</td><td>RAM terpasang, dan sisa RAM saat jam kerja</td><td><span class="isian"></span></td></tr>
+    <tr><td>5</td><td>Sisa ruang penyimpanan</td><td><span class="isian"></span></td></tr>
+    <tr><td>6</td><td>Komputer menyala pada jam berapa saja</td><td><span class="isian"></span></td></tr>
+    <tr><td>7</td><td>Boleh menyalakan layanan otomatis saat komputer hidup</td><td><span class="isian"></span></td></tr>
+    <tr><td>8</td><td>Akses internet keluar ke layanan Google tidak diblokir</td><td><span class="isian"></span></td></tr>
+    <tr><td>9</td><td>Ada proxy jaringan kantor. Bila ada, catat alamatnya</td><td><span class="isian"></span></td></tr>
+    <tr><td>10</td><td>Kantor punya alamat internet tetap</td><td><span class="isian"></span></td></tr>
+    <tr><td>11</td><td>Pengelola jaringan mengizinkan membuka port masuk</td><td><span class="isian"></span></td></tr>
+    <tr><td>12</td><td>Siapa penanggung jawab harian</td><td><span class="isian"></span></td></tr>
+  </table>
+
+  <div class="stop">
+    <b>Berhenti dan laporkan bila</b>
+    Baris 2 atau 3 tidak terpenuhi. Tanpa virtualisasi atau hak administrator, Docker Desktop
+    tidak dapat dipasang, dan rencana ini perlu diganti dengan menumpang server kantor yang
+    sudah ada.
+  </div>
+
+  <div class="awas">
+    <b>Baris 6 menentukan harapan yang boleh dijanjikan</b>
+    Bila komputer dimatikan setiap sore, pengisian di luar jam kerja tidak akan diproses
+    sampai besok pagi. Itu bukan kerusakan, dan tidak ada data yang hilang, tetapi harus
+    disampaikan sejak awal supaya tidak dianggap kegagalan sistem.
+  </div>
+
+  <div class="awas">
+    <b>Baris 10 dan 11 menentukan pilihan pemicu</b>
+    Bila salah satunya "tidak", cara A pada bagian 08 gugur, dan pemasangan harus memakai
+    cara B. Periksa ini sebelum menjanjikan laporan yang datang dalam hitungan detik.
+  </div>
+
+  <h3>Isi tabel di atas otomatis</h3>
+  <p>Sebagian besar barisnya dapat dibaca satu skrip. Skrip ini <b>hanya membaca</b>: tidak
+     memasang, mengubah, atau menghapus apa pun, dan tidak menyentuh data respondent.</p>
+  <ol>
+    <li>Salin berkas <code>tools/audit-komputer-kantor.ps1</code> dari repositori proyek ke
+        komputer kantor, misalnya ke <code>C:\survey form\</code>.</li>
+    <li>Buka <b>PowerShell sebagai administrator</b>: tekan tombol Windows, ketik
+        <code>powershell</code>, klik kanan hasilnya, pilih <b>Run as administrator</b>.</li>
+    <li>Jalankan:</li>
+  </ol>
+<pre><code>powershell -ExecutionPolicy Bypass -File C:\survey form\audit-komputer-kantor.ps1</code></pre>
+  <p>Keluarannya berbentuk daftar rapi yang ditutup bagian <b>PENILAIAN CEPAT</b>. Bagian itu
+     menyebut sendiri halangan yang terbaca, misalnya virtualisasi mati atau disk terlalu
+     sempit.</p>
+
+  <div class="kotak">
+    <b>Kenapa harus sebagai administrator</b>
+    <p style="margin:2mm 0 0">Tanpa hak itu, status <code>VirtualMachinePlatform</code> dan
+    <code>Microsoft-Windows-Subsystem-Linux</code> tidak dapat dibaca sama sekali, dan
+    keduanya justru penentu apakah Docker bisa dipasang. Skrip tetap berjalan tanpa admin,
+    tetapi kedua barisnya akan berbunyi "perlu admin" dan daftar periksa jadi tidak lengkap.</p>
+  </div>
+
+  <div class="bukti">
+    <b>Simpan keluarannya</b>
+    Salin seluruh keluaran, dari baris pertama sampai terakhir, lalu simpan sebagai catatan
+    pemasangan. Isinya tidak memuat kata sandi, kunci, maupun data respondent, jadi aman
+    dilampirkan pada laporan atau dikirim untuk diperiksa orang lain.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>2</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">02</span>Pasang Docker</h2>
+  <p class="intro">Docker menjalankan kedua layanan dalam wadah terpisah, sehingga tidak
+     mengotori komputer kantor dan mudah dicabut kembali bila rencana dibatalkan.</p>
+
+  <h3>Langkah 1: pasang WSL2 lebih dulu</h3>
+  <p>Docker Desktop di Windows berjalan di atas WSL2. Memasangnya duluan membuat kegagalan
+     lebih mudah dibaca: bila yang gagal WSL, pesannya jelas, sedangkan bila digabung dengan
+     pemasangan Docker, gejalanya berubah jadi Docker yang tidak mau menyala tanpa alasan.</p>
+  <p>Di <b>PowerShell administrator</b>:</p>
+<pre><code>wsl --install --no-distribution</code></pre>
+  <p>Bila baris di atas ditolak karena versi Windows terlalu lama, pakai bentuk panjangnya:</p>
+<pre><code>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart</code></pre>
+  <p><b>Nyalakan ulang komputer.</b> Ini wajib, bukan anjuran. Fitur Windows yang baru
+     dinyalakan tidak aktif sampai komputer dinyalakan ulang.</p>
+
+  <div class="bukti">
+    <b>Bukti setelah menyala kembali</b>
+<pre><code>wsl --status
+wsl --version</code></pre>
+    <p style="margin:2mm 0 0">Keduanya harus menampilkan keterangan versi, bukan kalimat
+    "The Windows Subsystem for Linux is not installed". Bila masih muncul kalimat itu,
+    jangan lanjut memasang Docker: ulangi langkah ini sampai bersih.</p>
+  </div>
+
+  <h3>Langkah 2: pasang Docker Desktop</h3>
+  <ol>
+    <li>Unduh <b>Docker Desktop for Windows</b> dari situs resmi Docker.</li>
+    <li>Jalankan pemasangnya. Saat ditanya mesin virtualisasi, pilih <b>WSL2</b>, bukan
+        Hyper-V, kecuali kebijakan kantor menentukan lain.</li>
+    <li>Nyalakan ulang komputer bila diminta.</li>
+    <li>Buka Docker Desktop sekali secara manual dan tunggu sampai statusnya hijau. Pemasangan
+        pertama mengunduh komponen tambahan, jadi wajar bila memakan beberapa menit.</li>
+    <li>Masuk ke <b>Settings</b>, aktifkan <b>Start Docker Desktop when you sign in</b>.</li>
+  </ol>
+
+  <div class="kotak">
+    <b>Tidak perlu membuat akun Docker</b>
+    <p style="margin:2mm 0 0">Docker Desktop menawarkan pendaftaran saat pertama dibuka.
+    Lewati saja. Seluruh image yang dipakai proyek ini bersifat publik dan dapat diunduh
+    tanpa masuk akun.</p>
+  </div>
+
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    Jalankan di PowerShell. Keduanya harus menampilkan nomor versi, bukan pesan kesalahan:
+<pre><code>docker --version
+docker compose version
+docker run --rm hello-world</code></pre>
+    Perintah ketiga harus berakhir dengan kalimat yang menyatakan pemasangan berfungsi.
+    Bila perintah ketiga gagal sedangkan dua pertama berhasil, biasanya mesin Docker belum
+    selesai menyala. Tunggu sekitar satu menit lalu ulangi.
+  </div>
+
+  <div class="awas">
+    <b>Bila kantor memakai proxy</b>
+    Isi alamat proxy pada Docker Desktop, Settings, Resources, Proxies. Tanpa itu, pengunduhan
+    image akan gagal dengan pesan waktu habis, dan penyebabnya mudah disalahartikan sebagai
+    masalah internet.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>3</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">03</span>Susun berkas layanan</h2>
+  <p class="intro">Seluruh susunan berada dalam satu folder, sehingga pencadangan dan
+     pemindahan cukup menyalin folder itu beserta volumenya.</p>
+
+  <div class="kotak">
+    <b>Jalan pintas: bagian 03 sampai 04 bisa dijalankan satu skrip</b>
+    <p style="margin:2mm 0 0">Salin <code>tools/pasang-n8n-kantor.ps1</code> ke komputer kantor,
+    lalu jalankan:</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File C:\survey form\pasang-n8n-kantor.ps1</code></pre>
+    <p style="margin:2mm 0 0">Skrip itu membuat folder, menulis kedua berkas di bawah,
+    membangkitkan kunci enkripsi, menyalakan layanan, lalu <b>membuktikan hasilnya</b>:
+    status kedua container, sambungan n8n ke Gotenberg lewat permintaan HTTP sungguhan, dan
+    zona waktu container harus <code>+0800</code>. Gagal di salah satunya, skrip berhenti
+    dengan kode keluar bukan nol dan menyebutkan langkah perbaikannya.</p>
+    <p style="margin:2mm 0 0">Aman dijalankan berulang. Berkas <code>.env</code> yang sudah
+    ada tidak pernah ditimpa, karena mengganti kunci enkripsi akan membuat seluruh kredensial
+    tersimpan tidak terbaca lagi.</p>
+    <p style="margin:2mm 0 0">Skrip ini <b>tidak</b> memasang Docker, tidak membuat kredensial
+    Google, dan tidak mengimpor workflow. Bagian 02 dan 05 sampai 09 tetap manual.</p>
+  </div>
+
+  <p>Bila memilih mengerjakan dengan tangan, buat folder <code>C:\survey form\n8n</code>, lalu isi dua
+     berkas berikut. Isinya sama persis dengan yang ditulis skrip di atas.</p>
+
+  <h3>Berkas <code>docker-compose.yml</code></h3>
+<pre><code>services:
+  n8n:
+    image: n8nio/n8n:2.34.6
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Makassar
+      - TZ=Asia/Makassar
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_SECURE_COOKIE=false
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - luar
+      - render
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      - render
+
+volumes:
+  n8n_data:
+
+networks:
+  luar:
+  render:
+    internal: true</code></pre>
+
+  <h3>Berkas <code>.env</code>, di folder yang sama</h3>
+<pre><code>N8N_ENCRYPTION_KEY=&lt;kunci acak panjang, dibuat sekali&gt;</code></pre>
+
+  <p>Buat kuncinya dengan perintah berikut, lalu tempel hasilnya:</p>
+<pre><code>-join ((48..57)+(97..122) | Get-Random -Count 48 | % {[char]$_})</code></pre>
+
+  <div class="stop">
+    <b>Kunci ini menentukan hidup matinya kredensial</b>
+    Seluruh kredensial Google di dalam n8n dienkripsi memakai kunci tersebut. Bila kunci
+    hilang, cadangan basis data tidak dapat dibuka lagi dan seluruh kredensial harus dibuat
+    ulang dari nol. Simpan salinannya di tempat penyimpanan rahasia kantor, bukan di dalam
+    folder proyek, bukan di Desktop, dan jangan pernah ikut disalin ke repositori.
+  </div>
+
+  <div class="kotak">
+    <b>Dua pilihan pada baris <code>ports</code></b>
+    <p style="margin:2mm 0 0"><code>127.0.0.1:5678:5678</code> membuat halaman n8n hanya dapat
+    dibuka dari komputer itu sendiri. Ini yang paling aman dan menjadi anjuran.</p>
+    <p style="margin:2mm 0 0">Bila petugas perlu membukanya dari komputer lain di jaringan kantor,
+    ubah menjadi <code>5678:5678</code>. Ingat konsekuensinya: siapa pun di jaringan kantor
+    dapat membuka halaman n8n, jadi kata sandi pemilik harus kuat.</p>
+  </div>
+
+  <p class="kecil">Gotenberg sengaja diletakkan pada jaringan <code>render</code> yang bertanda
+     <code>internal</code>, sehingga tidak memiliki akses internet dan tidak dapat dihubungi
+     dari luar komputer. Ia hanya melayani n8n.</p>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>4</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">04</span>Nyalakan dan buat akun pemilik</h2>
+
+  <p>Dari dalam folder <code>C:\survey form\n8n</code>:</p>
+<pre><code>docker compose up -d
+docker compose ps</code></pre>
+
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    <p style="margin:0 0 2mm">Kedua layanan berstatus <code>running</code>. Lalu pastikan n8n
+    benar-benar dapat menghubungi Gotenberg lewat jaringan dalam:</p>
+<pre><code>docker compose exec n8n wget -qO- http://gotenberg:3000/health</code></pre>
+    <p style="margin:2mm 0 0">Balasannya memuat status sehat. Bila perintah ini gagal, tidak ada
+    gunanya melanjutkan: seluruh pembuatan PDF bergantung pada sambungan ini.</p>
+  </div>
+
+  <p>Buka <code>http://localhost:5678</code> pada peramban komputer itu, lalu buat akun pemilik.
+     Catat alamat e-mail dan kata sandinya pada penyimpanan rahasia kantor.</p>
+
+  <h3>Pastikan zona waktu benar</h3>
+  <p>Ini bukan kosmetik. Perbedaan zona pernah membuat stempel waktu pada PDF meleset delapan
+     jam sampai berganti hari, dan kesalahan itu tidak terlihat sama sekali bila diuji dari
+     komputer yang zonanya sudah WITA.</p>
+<pre><code>docker compose exec n8n date</code></pre>
+  <p>Keluarannya harus menunjukkan waktu WITA, bukan UTC. Bila masih UTC, periksa kembali
+     <code>TZ</code> dan <code>GENERIC_TIMEZONE</code> pada <code>docker-compose.yml</code>,
+     lalu jalankan <code>docker compose up -d</code> sekali lagi.</p>
+
+  <div class="kotak">
+    <b>Catatan</b>
+    <p style="margin:2mm 0 0">Kode pembuat PDF sudah diperbaiki agar tidak bergantung pada zona
+    waktu mesin, jadi stempelnya tetap benar walau langkah ini terlewat. Meski begitu, zona
+    tetap harus disetel: penjadwalan pada cara B membaca zona mesin, dan salah zona berarti
+    jadwal berjalan pada jam yang keliru tanpa memunculkan kesalahan apa pun.</p>
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>5</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">05</span>Buat kredensial Google</h2>
+  <p class="intro">Kredensial tidak dapat disalin dari VPS. Semuanya dibuat ulang di
+     pemasangan baru, memakai akun Google yang sama seperti sekarang.</p>
+
+  <table>
+    <tr><th>Kredensial</th><th>Dipakai untuk</th></tr>
+    <tr><td>Google Sheets OAuth2</td><td>Membaca jawaban respondent dan menulis lembar kendali
+        <code>PDF_LEDGER</code></td></tr>
+    <tr><td>Google Drive OAuth2</td><td>Menyimpan PDF questionnaire ke folder arsip</td></tr>
+    <tr><td>Gmail OAuth2</td><td>Mengirim tanda terima dan e-mail arsip</td></tr>
+  </table>
+
+  <p>Untuk masing-masing: buka menu Credentials di n8n, pilih jenisnya, lalu ikuti proses
+     persetujuan Google memakai akun yang sama dengan pemilik spreadsheet.</p>
+
+  <div class="awas">
+    <b>Alamat pengalihan OAuth berubah</b>
+    Google mengembalikan hasil persetujuan ke alamat yang terdaftar. Karena n8n kini berada di
+    <code>http://localhost:5678</code>, alamat pengalihan itu harus ditambahkan pada proyek
+    Google Cloud yang dipakai. Bila langkah ini terlewat, persetujuan akan berhenti dengan
+    pesan bahwa alamat pengalihan tidak cocok.
+  </div>
+
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    Pada masing-masing kredensial, tekan tombol uji sambungan yang disediakan n8n. Jangan
+    menganggap berhasil hanya karena proses persetujuan selesai tanpa pesan kesalahan.
+  </div>
+
+  <h3>Bila memilih cara A pada bagian 08</h3>
+  <p>Diperlukan dua kredensial tambahan, dan nilainya harus sama persis dengan yang tersimpan
+     pada Script Properties Apps Script:</p>
+  <ul>
+    <li><b>Header Auth</b>, berisi <code>Bearer</code> diikuti kunci webhook.</li>
+    <li><b>Crypto</b>, berisi secret penandatangan HMAC.</li>
+  </ul>
+  <p class="kecil">Bila nilainya tidak cocok, panggilan dari Apps Script ditolak dan tidak
+     menghasilkan eksekusi apa pun, sehingga kegagalannya sunyi dan sulit dilacak.</p>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>6</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">06</span>Impor workflow</h2>
+
+  <p>Berkas sumbernya ada di repositori proyek:</p>
+<pre><code>n8n/survey form-2026-Proses-Pelaporan.sanitized.json</code></pre>
+
+  <div class="stop">
+    <b>Berkas ini sudah disanitasi dan tidak bisa dipakai apa adanya</b>
+    Seluruh pengenal rahasia telah diganti penanda bertuliskan <code>REPLACE_WITH_...</code>,
+    termasuk ID spreadsheet dan ID kredensial. Mengimpornya tanpa mengisi ulang akan
+    menghasilkan workflow yang tampak lengkap tetapi gagal pada setiap langkah yang menyentuh
+    Google.
+  </div>
+
+  <p>Langkahnya:</p>
+  <ol>
+    <li>Impor berkas tersebut ke n8n lewat menu Import from File.</li>
+    <li>Buka setiap node yang menyentuh Google, lalu pilih kredensial yang dibuat pada
+        bagian 05. Ada 19 node berkredensial.</li>
+    <li>Ganti seluruh <code>REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID</code> dengan ID
+        spreadsheet sungguhan. ID itu terbaca pada alamat spreadsheet, di antara
+        <code>/d/</code> dan <code>/edit</code>.</li>
+    <li>Simpan, lalu terbitkan.</li>
+  </ol>
+
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    <p style="margin:0 0 2mm">Jumlah node harus <b>53</b>. Bila kurang, impornya tidak utuh.</p>
+    <p style="margin:0 0 2mm">Tidak boleh ada satu pun teks <code>REPLACE_WITH</code> tersisa.
+    Cari dengan fitur pencarian pada kanvas.</p>
+    <p style="margin:0">Bandingkan versi tersimpan dengan versi terbit. Keduanya harus sama.
+    n8n memisahkan draft dari versi terbit, dan perubahan yang hanya tersimpan sebagai draft
+    tidak berpengaruh apa pun walau tampak berhasil disimpan.</p>
+  </div>
+
+  <div class="awas">
+    <b>Jangan menyimpan dari tab peramban yang sudah lama terbuka</b>
+    Menyimpan dari tab yang dibuka sebelum perubahan terakhir akan mengembalikan seluruh isi
+    workflow ke kondisi tab itu. Hal ini pernah terjadi dan menghapus sembilan node sekaligus
+    beberapa perbaikan. Muat ulang halaman sebelum menyunting.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>7</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">07</span>Isi pengaturan pada spreadsheet</h2>
+  <p class="intro">Sebagian pengaturan dibaca workflow dari lembar <code>CONFIG</code>, bukan
+     ditanam di dalam kode, supaya dapat diubah tanpa menyunting workflow.</p>
+
+  <table>
+    <tr><th>Kunci</th><th>Isinya</th></tr>
+    <tr><td><code>SURVEY_UAT_RUN_MODE</code></td><td>Penanda mode jalan</td></tr>
+    <tr><td><code>SURVEY_UAT_MANAGER_EMAIL</code></td><td>Alamat penerima e-mail arsip questionnaire</td></tr>
+    <tr><td><code>SURVEY_UAT_QUESTIONNAIRE_FOLDER_ID</code></td><td>ID folder Drive tempat PDF questionnaire disimpan</td></tr>
+    <tr><td><code>SURVEY_UAT_REPORT_FOLDER_ID</code></td><td>ID folder Drive cadangan untuk laporan</td></tr>
+  </table>
+
+  <p>Nilainya tidak berubah karena pemindahan ini, jadi cukup dipastikan masih terisi. ID folder
+     terbaca pada alamat folder Drive, setelah <code>/folders/</code>.</p>
+
+  <div class="awas">
+    <b>Folder arsip harus tertutup</b>
+    PDF questionnaire memuat nama, alamat e-mail, nomor telepon, dan seluruh jawaban respondent.
+    Pastikan kedua folder tidak dibagikan ke siapa pun selain yang berkepentingan, dan tidak
+    pernah disetel dapat diakses lewat tautan.
+  </div>
+
+  <h2 style="margin-top:9mm"><span class="no">08</span>Pilih dan pasang pemicu</h2>
+  <p class="intro">Bergantung pada keputusan di dokumen ringkasan, dan pada baris 10 serta 11
+     daftar periksa perangkat.</p>
+
+  <h3>Cara A, dipanggil langsung oleh formulir</h3>
+  <p>Menuntut komputer kantor dapat dihubungi dari internet. Karena tidak ada domain yang bisa
+     dipakai, jalan masuknya memakai <b>ngrok</b>: paket gratisnya memberi satu domain statis
+     yang terikat ke akun, bukan ke sesi, sehingga alamatnya tetap sama setiap Docker menyala
+     ulang. Terowongan yang alamatnya berganti setiap kali dijalankan tidak dapat dipakai di
+     sini, karena setiap pergantian menuntut Apps Script disunting ulang.</p>
+  <p>Terowongan itu <b>tidak</b> diarahkan langsung ke n8n. Di depannya berdiri gerbang
+     penyaring yang hanya meneruskan satu alamat, <code>/webhook/survey-2026-uat-report</code>,
+     dan membalas 404 untuk selebihnya. Tanpa gerbang itu, halaman masuk n8n ikut terbuka ke
+     seluruh internet — dan itu panel administrasi, bukan halaman biasa.</p>
+  <p>Keempat layanan berada dalam satu berkas susunan, jadi seluruhnya hidup kembali sendiri
+     setiap Docker menyala:</p>
+  <ul>
+    <li><b>n8n</b>, terikat ke <code>127.0.0.1:5678</code> saja;</li>
+    <li><b>gotenberg</b>, di jaringan internal, tanpa port sama sekali;</li>
+    <li><b>gerbang</b>, penyaring jalur yang menghadap terowongan;</li>
+    <li><b>terowongan</b>, agen ngrok yang memegang domain statis.</li>
+  </ul>
+  <p>Seluruhnya ditulis dan dibuktikan oleh <code>tools/pasang-n8n-kantor.ps1</code>. Dua
+     pembuktian terakhirnya menyangkut bagian ini, dan keduanya bisa menggagalkan pemasangan:
+     alamat webhook harus menjawab <b>401</b> saat dipanggil tanpa header auth, dan halaman
+     akar harus menjawab <b>404</b>. Halaman masuk n8n yang muncul di alamat akar berarti
+     penyaringnya bocor.</p>
+  <p>Sesudah terowongan berdiri, yang perlu diubah pada Script Properties di editor Apps
+     Script hanya satu nilai:</p>
+  <ul>
+    <li><code>SURVEY_N8N_WEBHOOK_URL</code> diarahkan ke
+        <code>https://&lt;domain ngrok&gt;/webhook/survey-2026-uat-report</code>.</li>
+  </ul>
+  <p>Nilai <code>SURVEY_N8N_WEBHOOK_KEY</code>, <code>SURVEY_N8N_WEBHOOK_SECRET</code>, dan
+     <code>SURVEY_WEBHOOK_ENABLED</code> tidak berubah, asalkan kredensial pada bagian 05 diisi
+     dengan nilai yang sama.</p>
+
+  <div class="stop">
+    <b>Cara B bukan sekadar pengaturan</b>
+    Workflow yang ada dipicu oleh panggilan masuk. Mengubahnya menjadi pemeriksaan berkala
+    menuntut penggantian node pemicu dan penambahan langkah yang mencari pengisian yang belum
+    dikerjakan. Lembar <code>PDF_LEDGER</code> sudah menyediakan penanda "sudah dikerjakan",
+    sehingga logikanya tersedia, tetapi tetap merupakan pekerjaan pengembangan yang harus
+    diuji lebih dulu, bukan sesuatu yang dapat diselesaikan saat pemasangan berlangsung.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>8</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">09</span>Uji asap dan verifikasi</h2>
+  <p class="intro">Bagian terpenting seluruh runbook. Sistem yang tampak berhasil tetapi tidak
+     diperiksa dari sumber terpisah pernah menyesatkan penyusunnya selama berhari-hari.</p>
+
+  <h3>Jalankan satu pengisian percobaan</h3>
+  <p>Isi formulir seperti respondent biasa, memakai alamat e-mail yang benar-benar dapat dibuka.
+     Catat waktunya. Tunggu sekitar satu menit untuk cara A, atau satu putaran jadwal untuk cara B.</p>
+
+  <h3>Periksa empat sumber, bukan satu</h3>
+  <table>
+    <tr><th style="width:38mm">Sumber</th><th>Yang harus terlihat</th></tr>
+    <tr><td>Lembar <code>WEBHOOK_LOG</code></td><td>Satu baris baru untuk response number itu, dengan
+        kolom <code>phase</code> berisi <code>fetch-ok</code> dan status 202. Hanya berlaku pada cara A</td></tr>
+    <tr><td>Daftar eksekusi n8n</td><td>Satu eksekusi baru berstatus berhasil</td></tr>
+    <tr><td>Folder arsip Google Drive</td><td>Berkas <code>survey form-&lt;response number&gt;-questionnaire</code>
+        berukuran sekitar 150 KB</td></tr>
+    <tr><td>Kotak surat</td><td>Dua e-mail: tanda terima ke respondent, dan questionnaire terisi ke
+        pengelola</td></tr>
+  </table>
+
+  <div class="bukti">
+    <b>Periksa juga isi berkasnya, bukan hanya keberadaannya</b>
+    <ul style="margin:2mm 0 0 5mm">
+      <li>Stempel waktu pada PDF sama dengan jam pengisian, bukan bergeser beberapa jam.</li>
+      <li>Tanda terima tepat satu halaman.</li>
+      <li>Nama lampiran berbentuk <code>survey form-&lt;response number&gt;-tanda-terima.pdf</code>,
+          bukan deretan huruf acak.</li>
+      <li>E-mail memuat sapaan, keterangan bernomor, dan penutup beserta identitas kantor.</li>
+      <li>Lembar <code>PDF_LEDGER</code> menunjukkan seluruh kolom status bernilai
+          <code>DONE</code>.</li>
+    </ul>
+  </div>
+
+  <h3>Uji ketahanan, dua percobaan</h3>
+  <ol>
+    <li><b>Kirim ulang response number yang sama.</b> Tidak boleh muncul PDF kedua maupun e-mail
+        kedua. Lembar kendali harus menghentikannya.</li>
+    <li><b>Matikan Gotenberg</b> dengan <code>docker compose stop gotenberg</code>, lalu isi
+        formulir sekali lagi. Pengisian tetap harus tersimpan sempurna di spreadsheet, dan
+        kegagalan pelaporan tidak boleh menggagalkan pengisian. Nyalakan kembali sesudahnya.</li>
+  </ol>
+
+  <div class="awas">
+    <b>Jangan mematikan susunan lama sebelum bagian ini lulus seluruhnya</b>
+    Termasuk kedua uji ketahanan. Selama masa berdampingan, pembatalan rencana masih
+    memungkinkan tanpa kehilangan apa pun.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>9</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">10</span>Pemberitahuan kegagalan</h2>
+  <p class="intro">Tanpa ini, kegagalan hanya diketahui ketika seseorang menyadari PDF tidak
+     pernah datang. Itu bisa berminggu-minggu kemudian.</p>
+  <ol>
+    <li>Buat satu workflow baru berisi node Error Trigger dan satu node pengirim e-mail.</li>
+    <li>Isi pesannya dengan nama workflow, nama node yang gagal, dan tautan ke eksekusinya.</li>
+    <li>Pada workflow pelaporan, buka Settings, lalu pilih workflow tersebut sebagai
+        Error Workflow.</li>
+  </ol>
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    Buat kegagalan yang disengaja, misalnya dengan mematikan Gotenberg lalu memicu pelaporan.
+    E-mail pemberitahuan harus benar-benar masuk. Pemberitahuan yang belum pernah diuji sama
+    saja dengan tidak ada.
+  </div>
+
+  <h2 style="margin-top:9mm"><span class="no">11</span>Nyala otomatis</h2>
+  <p>Baris <code>restart: unless-stopped</code> pada berkas susunan sudah membuat kedua layanan
+     hidup kembali setiap Docker menyala. Yang perlu dipastikan hanyalah Docker Desktop ikut
+     menyala saat pengguna masuk, sesuai bagian 02 langkah 4.</p>
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    Nyalakan ulang komputer, masuk seperti biasa, tunggu dua menit, lalu jalankan
+    <code>docker compose ps</code> dari folder susunan. Keduanya harus <code>running</code>
+    tanpa disentuh sama sekali.
+  </div>
+  <div class="awas">
+    <b>Perhatikan pola masuk pengguna</b>
+    Docker Desktop menyala saat pengguna masuk, bukan saat komputer menyala. Bila komputer
+    dinyalakan tetapi dibiarkan pada layar masuk, layanan tidak akan hidup. Bila kantor
+    membutuhkan layanan yang jalan tanpa ada yang masuk, susunan ini perlu dipindahkan ke
+    server yang menjalankannya sebagai layanan sistem.
+  </div>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>10</span></div>
+</section>
+
+<section class="hal">
+  <h2><span class="no">12</span>Pencadangan dan pemulihan</h2>
+  <p class="intro">Data respondent tidak perlu dicadangkan karena berada di Google. Yang perlu
+     dicadangkan adalah isi n8n: workflow, kredensial, dan riwayat.</p>
+
+  <h3>Mencadangkan, jalankan berkala</h3>
+<pre><code>New-Item -ItemType Directory -Force C:\survey form\backup | Out-Null
+docker run --rm -v n8n_n8n_data:/data -v "C:/survey form/backup:/backup" `
+  alpine tar czf "/backup/n8n-$(Get-Date -Format yyyyMMdd).tar.gz" -C /data .</code></pre>
+  <p class="kecil">Perhatikan tanda kutip dan garis miring maju pada jalur Windows. Tanpa
+     kutip, PowerShell membaca titik dua pada <code>C:\</code> sebagai pemisah dan perintahnya
+     gagal dengan pesan yang menyesatkan.</p>
+  <p class="kecil">Nama volume mengikuti nama folder susunan: folder <code>n8n</code>
+     menghasilkan <code>n8n_n8n_data</code>. Pastikan dengan <code>docker volume ls</code>
+     bila perintah di atas mengeluhkan volume tidak ditemukan.</p>
+
+  <div class="bukti">
+    <b>Bukti bahwa langkah ini berhasil</b>
+    Berkas <code>.tar.gz</code> benar-benar ada dan ukurannya masuk akal, bukan nol byte:
+<pre><code>Get-ChildItem C:\survey form\backup | Select-Object Name,Length,LastWriteTime</code></pre>
+  </div>
+
+  <h3>Yang wajib disimpan terpisah</h3>
+  <ul>
+    <li><b>Kunci enkripsi</b> dari berkas <code>.env</code>. Tanpa itu, cadangan di atas tidak
+        ada gunanya karena kredensialnya tidak dapat dibuka.</li>
+    <li>Berkas <code>docker-compose.yml</code>.</li>
+    <li>Alamat e-mail dan kata sandi akun pemilik n8n.</li>
+  </ul>
+
+  <div class="stop">
+    <b>Uji pemulihannya sekali, jangan menunggu keadaan darurat</b>
+    Cadangan yang belum pernah dipulihkan belum terbukti sebagai cadangan. Lakukan sekali pada
+    folder terpisah, buka n8n hasil pemulihan, dan pastikan kredensialnya masih dapat dipakai.
+  </div>
+
+  <h2 style="margin-top:9mm"><span class="no">13</span>Bila bermasalah</h2>
+  <table>
+    <tr><th style="width:52mm">Gejala</th><th>Periksa lebih dulu</th></tr>
+    <tr><td>Pengisian tersimpan, tetapi tidak ada eksekusi di n8n</td>
+        <td>Pada cara A, baca kolom <code>phase</code> di lembar <code>WEBHOOK_LOG</code>.
+        Kolom itu langsung menyebut penyebabnya, jauh lebih cepat daripada menebak</td></tr>
+    <tr><td>Eksekusi gagal pada langkah pembuatan PDF</td>
+        <td>Jalankan uji kesehatan Gotenberg pada bagian 04</td></tr>
+    <tr><td>Eksekusi gagal pada langkah yang menyentuh Google</td>
+        <td>Uji sambungan kredensial. Persetujuan OAuth dapat kedaluwarsa</td></tr>
+    <tr><td>Stempel waktu pada PDF meleset</td>
+        <td>Jalankan <code>docker compose exec n8n date</code></td></tr>
+    <tr><td>Perubahan pada workflow tidak berpengaruh</td>
+        <td>Bandingkan versi tersimpan dengan versi terbit. Kemungkinan besar belum diterbitkan</td></tr>
+    <tr><td>Node hilang setelah menyimpan</td>
+        <td>Tab peramban yang basi. Muat ulang, lalu bandingkan dengan berkas di repositori</td></tr>
+    <tr><td>PDF atau e-mail terkirim dua kali</td>
+        <td>Periksa lembar <code>PDF_LEDGER</code>. Bila barisnya tersangkut pada status
+        <code>PROCESSING</code>, pekerjaan sebelumnya berhenti di tengah jalan</td></tr>
+  </table>
+
+  <h2 style="margin-top:9mm"><span class="no">14</span>Serah terima</h2>
+  <ul>
+    <li>Runbook ini, tercetak atau dalam bentuk berkas.</li>
+    <li>Lokasi penyimpanan kunci enkripsi dan kata sandi.</li>
+    <li>Nama penanggung jawab harian dan tugasnya, yaitu membaca e-mail pemberitahuan kegagalan.</li>
+    <li>Jadwal pencadangan dan tempat penyimpanannya.</li>
+    <li>Tanggal susunan lama di VPS dimatikan, setelah masa berdampingan selesai.</li>
+  </ul>
+
+  <div class="kaki"><span>Runbook pemasangan survey form Digital</span><span>11</span></div>
+</section>

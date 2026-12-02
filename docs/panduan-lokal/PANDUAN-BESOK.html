@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>survey form Digital - Panduan Pemasangan Komputer Kantor</title>
+<style>
+@page { size: A4 portrait; margin: 16mm 14mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", system-ui, Arial, sans-serif; color: #16202c;
+       font-size: 10.5pt; line-height: 1.55; margin: 0; }
+h1 { font-size: 20pt; color: #0f3057; margin: 0 0 2mm; line-height: 1.2; }
+h2 { font-size: 13.5pt; color: #0f3057; margin: 9mm 0 2mm; padding-top: 2mm;
+     border-top: 1.5px solid #dde3ec; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; page-break-after: avoid; }
+p, ul, ol { margin: 0 0 3mm; }
+li { margin-bottom: 1mm; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9.2pt;
+       background: #f1f4f9; padding: 0.4mm 1mm; border-radius: 1mm; }
+pre { background: #f1f4f9; border: 1px solid #dde3ec; border-radius: 2mm;
+      padding: 3mm; overflow-x: auto; page-break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 8.8pt; line-height: 1.45; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 4mm; font-size: 9.3pt;
+        page-break-inside: avoid; }
+th, td { border: 1px solid #dde3ec; padding: 1.6mm 2mm; text-align: left;
+         vertical-align: top; }
+th { background: #f1f4f9; color: #0f3057; }
+hr { border: none; border-top: 1.5px solid #dde3ec; margin: 7mm 0; }
+blockquote { border-left: 3px solid #dde3ec; margin: 0 0 3mm; padding-left: 4mm;
+             color: #5a6675; }
+strong { color: #0f3057; }
+@media screen { body { background: #f4f6fa; padding: 20px; }
+                .isi { background: #fff; max-width: 210mm; margin: 0 auto; padding: 16mm; } }
+</style>
+</head>
+<body>
+<div class="isi">
+<h1>Panduan pemasangan — pindah survey form 2026 ke komputer kantor</h1>
+<p>Dikerjakan dalam satu hari, di depan komputer kantor. Sistem yang sekarang <strong>tidak
+diserahkan</strong>; yang dibuat adalah duplikat milik akun mentor, dan duplikat itulah yang
+melayani respondent. Susunan lama tetap utuh di akun pribadi sebagai pegangan.</p>
+<p>Perkiraan lima sampai tujuh jam. Mentor perlu hadir dari bagian 03 sampai 09.</p>
+<p>Setiap bagian diakhiri <strong>Bukti</strong> — sesuatu yang bisa gagal. Jangan lanjut sebelum buktinya
+terpenuhi. Beberapa bagian meminta keluaran disalin dan dikirim untuk diperiksa; itu
+satu-satunya cara keadaan mesin ini terbaca dari jarak jauh.</p>
+<hr>
+<h2>Kartu isian</h2>
+<p>Isi sambil jalan. Nilai-nilai ini saling menunjuk, dan salah satu saja tertukar membuat
+sistem menulis ke tempat yang salah tanpa memberi pesan galat apa pun.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Apa</th>
+<th>Didapat dari</th>
+<th>Isi</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Domain ngrok</td>
+<td>dasbor ngrok, bagian Domains</td>
+<td><code>________________.ngrok-free.app</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Authtoken ngrok</td>
+<td>dasbor ngrok, Your Authtoken</td>
+<td>dibawa terpisah, jangan ditulis di sini</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Kunci enkripsi n8n</td>
+<td>dibuat skrip di <code>C:\survey form\n8n\.env</code></td>
+<td>dibawa terpisah, jangan ditulis di sini</td>
+</tr>
+<tr>
+<td>4</td>
+<td>ID spreadsheet <strong>baru</strong></td>
+<td>URL salinan, antara <code>/d/</code> dan <code>/edit</code></td>
+<td><code>________________________________</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>ID folder questionnaire <strong>baru</strong></td>
+<td>URL folder Drive, setelah <code>/folders/</code></td>
+<td><code>________________________________</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>ID folder laporan <strong>baru</strong></td>
+<td>URL folder Drive, setelah <code>/folders/</code></td>
+<td><code>________________________________</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Nomor respons terakhir</td>
+<td><code>SURVEY_RESPONSE_COUNTER</code> di script lama</td>
+<td><code>__________</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Client ID OAuth</td>
+<td>Google Cloud Console milik mentor</td>
+<td><code>________________________________</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>URL Web App <strong>baru</strong></td>
+<td>hasil deploy di bagian 09</td>
+<td><code>________________________________</code></td>
+</tr>
+</tbody></table>
+<p>Nilai yang <strong>tidak berubah</strong> dan disalin apa adanya dari script lama: <code>SURVEY_N8N_WEBHOOK_KEY</code>,
+<code>SURVEY_N8N_WEBHOOK_SECRET</code>. Keduanya harus sama persis dengan kredensial di n8n baru, jadi
+jangan dibuat ulang tanpa alasan.</p>
+<hr>
+<h2>Yang dibawa</h2>
+<ul>
+<li>Flashdisk berisi: <code>pasang-n8n-kantor.ps1</code>, folder <code>susunan-kantor/</code>
+(<code>docker-compose.yml</code>, <code>Caddyfile</code>, <code>env.contoh</code>), <code>survey form-2026-Proses-Pelaporan.sanitized.json</code>,
+panduan ini, dan <code>survey form-Server-Kantor-Runbook-Pemasangan.pdf</code>.</li>
+<li>Untuk bagian 01b, dua berkas saja: <code>tools/make_qr.py</code> dan <code>assets/office-logo.svg</code>. <strong>Bukan
+seluruh repo</strong> — repo memuat <code>DEPLOYMENT.local.md</code> yang berisi ID sungguhan, dan berkas itu
+tidak dibutuhkan untuk membuat QR.</li>
+<li>Catatan rahasia <strong>terpisah dari flashdisk</strong>: authtoken ngrok, <code>SURVEY_N8N_WEBHOOK_KEY</code>,
+<code>SURVEY_N8N_WEBHOOK_SECRET</code>, dan seluruh Script Properties script lama.</li>
+<li>HP untuk uji pengisian sungguhan, dengan data seluler yang bisa dimatikan dari WiFi kantor.</li>
+</ul>
+<hr>
+<h2>00 Potret keadaan mesin</h2>
+<p>Sebelum menyentuh apa pun. Kalau ternyata ada container yang sudah berjalan dari percobaan
+sebelumnya, itu harus ketahuan sekarang, bukan setelah ada dua susunan bertabrakan.</p>
+<pre><code class="language-powershell">docker version
+docker images
+docker ps -a
+Test-Path C:\survey form\n8n\.env
+</code></pre>
+<p><strong>Bukti:</strong> keluaran keempat perintah disalin dan dikirim. Bila <code>Test-Path</code> menjawab <code>True</code>,
+<strong>berhenti dan kirim dulu</strong> — berkas <code>.env</code> yang sudah ada memuat kunci enkripsi yang tidak
+boleh tertimpa.</p>
+<hr>
+<h2>01 Nyalakan susunan</h2>
+<p>Skripnya memasang empat layanan: n8n, Gotenberg, gerbang penyaring, dan terowongan ngrok.
+Halaman n8n tetap hanya bisa dibuka dari komputer ini; yang keluar ke internet hanya satu
+alamat webhook.</p>
+<p>Jalankan lebih dulu tanpa menyentuh Docker, untuk memeriksa berkas yang akan ditulis:</p>
+<pre><code class="language-powershell">cd &lt;folder flashdisk&gt;
+powershell -ExecutionPolicy Bypass -File .\pasang-n8n-kantor.ps1 `
+  -DomainNgrok &lt;isian 1&gt; -TokenNgrok &lt;isian 2&gt; -HanyaTulisBerkas
+</code></pre>
+<p>Periksa isi <code>C:\survey form\n8n\docker-compose.yml</code>, lalu jalankan sungguhan tanpa
+<code>-HanyaTulisBerkas</code>.</p>
+<p><strong>Segera setelah <code>.env</code> dibuat:</strong> salin kunci enkripsinya ke penyimpanan rahasia kantor.
+Cadangan basis data tanpa kunci itu tidak ada gunanya sama sekali, dan kunci itu tidak dapat
+dibuat ulang.</p>
+<p><strong>Bukti:</strong> skrip berhenti sendiri dengan tulisan <code>SELESAI</code> dan menyebut alamat webhook.
+Di dalamnya sudah termasuk lima pembuktian yang masing-masing bisa menggagalkan pemasangan:
+empat layanan <code>running</code>, n8n menjangkau Gotenberg, zona waktu <code>+0800</code>, webhook publik
+menjawab <code>401</code>, dan halaman akar menjawab <code>404</code>.</p>
+<p>Bila skrip berhenti pada <code>connect.ngrok-agent.com:443 tidak terjangkau</code>, jaringan kantor
+memblokir ngrok. Lompat ke bagian <strong>Bila mentok</strong> di akhir panduan ini; jangan mencoba
+mengakalinya sendiri.</p>
+<hr>
+<h2>01b Pasang Python di komputer kantor</h2>
+<p>Boleh dikerjakan sambil menunggu image Docker terunduh pada bagian 01 — unduhan itu memakan
+beberapa menit dan tidak menuntut ditunggui.</p>
+<p>Tidak ada satu pun langkah pemasangan di panduan ini yang memanggil Python; keempat layanan
+seluruhnya container Docker. Gunanya ke depan: mentor dapat mencetak ulang QR sendiri dari
+komputer ini, tanpa bergantung pada mesin kerja siapa pun.</p>
+<p><strong>Yang perlu disalin dari flashdisk cuma dua berkas,</strong> bukan seluruh repo:</p>
+<pre><code>tools/make_qr.py
+assets/office-logo.svg
+</code></pre>
+<p>Pertahankan bentuk foldernya, misalnya <code>C:\survey form\qr-tool\tools\make_qr.py</code> dan
+<code>C:\survey form\qr-tool\assets\office-logo.svg</code>, lalu jalankan perintahnya dari <code>C:\survey form\qr-tool</code>.
+Menyalin repo utuh ke sini ikut membawa <code>DEPLOYMENT.local.md</code> yang memuat ID sungguhan, dan
+itu tidak dibutuhkan sama sekali untuk membuat QR.</p>
+<h3>Pemasangan</h3>
+<pre><code class="language-powershell">winget install --id Python.Python.3.12 --scope user
+</code></pre>
+<p>Sengaja 3.12, bukan versi terbaru. <code>zxing-cpp</code> — pustaka yang dipakai untuk membaca ulang QR
+hasil buatan sendiri — biasanya terlambat menyediakan wheel siap pakai bagi Python yang baru
+rilis, dan tanpa wheel pip akan mencoba mengompilasi dari sumber serta menuntut compiler C++.
+Kalau ternyata wheel untuk versi terbaru sudah ada, versi itu boleh dipakai.</p>
+<p><strong>Matikan alias yang membajak perintahnya.</strong> Settings → Apps → Advanced app settings →
+App execution aliases → matikan <code>python.exe</code> dan <code>python3.exe</code>. Keduanya berkas kosong 0 byte
+yang membuka Microsoft Store, dan selama masih menyala, perintah <code>python</code> tetap membuka toko
+meski Python sungguhan sudah terpasang.</p>
+<p><strong>Tutup PowerShell lalu buka lagi,</strong> karena PATH hanya dibaca saat sesi dimulai.</p>
+<h3>Pembuktian</h3>
+<pre><code class="language-powershell">py --version
+py -c &quot;import sys; print(sys.executable)&quot;
+</code></pre>
+<p>Jalur yang tercetak harus menunjuk folder pemasangan sungguhan. Jalur yang memuat
+<code>WindowsApps</code> berarti aliasnya masih menyala.</p>
+<pre><code class="language-powershell">py -m pip install --upgrade pip
+py -m pip install &quot;qrcode[pil]&quot; zxing-cpp
+
+cd C:\survey form\qr-tool
+py tools/make_qr.py --url &quot;https://contoh.test/uji&quot; --outdir uji-qr --slug uji
+</code></pre>
+<p><strong>Bukti:</strong> baris terakhir berbunyi <code>Diverifikasi: hasil pindai sama persis dengan URL yang diminta.</code></p>
+<p>Bila yang muncul justru <code>PERINGATAN: zxing-cpp tidak terpasang, QR tidak diverifikasi ulang</code>,
+berarti <code>qrcode</code> berhasil tetapi <code>zxing-cpp</code> gagal. QR tetap dibuat, tetapi <strong>tidak diperiksa
+ulang</strong> — dan pemeriksaan ulang itu justru bagian paling berharga dari skripnya. Jangan
+dianggap lolos; kirim keluaran <code>py -m pip install zxing-cpp</code> selengkapnya.</p>
+<p>Hapus folder <code>uji-qr</code> sesudahnya.</p>
+<hr>
+<h2>02 Salin spreadsheet ke akun mentor</h2>
+<p>Dari akun pribadi, buka <code>SURVEY_DATABASE 2026</code>, Share, tambahkan e-mail mentor sebagai
+<strong>Editor</strong>.</p>
+<p>Lalu <strong>dari akun mentor</strong> — bukan dari akun pribadi, karena pemilik salinan adalah yang
+menyalinnya — buka spreadsheet itu, File → Make a copy. Beri nama <code>SURVEY_DATABASE 2026</code>.</p>
+<p>Salinan membawa seluruh isi: 16 sheet, master data, CONFIG, dan tiga respons yang sudah
+masuk. Nomor respons akan melanjutkan urutan asal isian 7 pada kartu diisi benar di bagian 08.</p>
+<p>Catat ID salinan ke <strong>isian 4</strong>.</p>
+<p><strong>Bukti:</strong> buka salinan, hitung jumlah tab-nya, dan pastikan sheet <code>RESPONDEN</code> berisi baris
+yang sama banyak dengan aslinya. Kirim jumlah tab dan jumlah baris <code>RESPONDEN</code> keduanya.</p>
+<hr>
+<h2>03 Buat folder arsip milik mentor</h2>
+<p>Dari akun mentor, buat dua folder di My Drive:</p>
+<ul>
+<li><code>survey form - Arsip Questionnaire</code></li>
+<li><code>survey form - Laporan Rekap</code></li>
+</ul>
+<p>Keduanya <strong>tidak boleh</strong> disetel dapat diakses lewat tautan. PDF questionnaire memuat nama,
+alamat e-mail, nomor telepon, dan seluruh jawaban respondent.</p>
+<p>Catat kedua ID-nya ke <strong>isian 5</strong> dan <strong>6</strong>, diambil dari URL folder setelah <code>/folders/</code>.</p>
+<p><strong>Bukti:</strong> buka setelan berbagi tiap folder, pastikan tertulis &quot;Restricted&quot;.</p>
+<hr>
+<h2>04 Buat client OAuth milik mentor</h2>
+<p>Di Google Cloud Console, <strong>masuk sebagai mentor</strong>:</p>
+<ol>
+<li>Buat proyek baru, misalnya <code>survey-baubau</code>.</li>
+<li>Aktifkan tiga API: Google Sheets API, Google Drive API, Gmail API.</li>
+<li>Layar persetujuan OAuth: tipe External, isi nama aplikasi dan e-mail dukungan.</li>
+<li><strong>Terbitkan ke &quot;In production&quot;.</strong> Jangan tinggalkan berstatus Testing.</li>
+<li>Credentials → Create credentials → OAuth client ID → Web application.</li>
+<li>Authorized redirect URI, tulis persis:
+<code>http://localhost:5678/rest/oauth2-credential/callback</code></li>
+<li>Catat Client ID ke <strong>isian 8</strong>, dan Client Secret ke catatan rahasia.</li>
+</ol>
+<p><strong>Kenapa butir 4 tidak boleh dilewat:</strong> pada aplikasi berstatus Testing, refresh token Google
+kedaluwarsa setiap tujuh hari. Pelaporan akan mati sendiri seminggu setelah hari ini, tanpa
+ada yang menyentuh apa pun, dan penyebabnya sangat sulit ditebak saat kejadian.</p>
+<p>Aplikasi yang terbit tanpa verifikasi akan menampilkan layar peringatan &quot;Google hasn&#39;t
+verified this app&quot; saat pertama disetujui. Itu wajar; lanjutkan lewat Advanced.</p>
+<p><strong>Bukti:</strong> pada halaman OAuth consent screen tertulis Publishing status <strong>In production</strong>.
+Kirim tangkapan layarnya, atau ketikkan apa yang tertulis di sana.</p>
+<p><strong>Bila buntu</strong> — akun mentor tidak bisa membuat proyek Cloud: pakai client lama dari proyek
+pribadi, tambahkan e-mail mentor sebagai Test User, terbitkan layar persetujuannya, dan
+daftarkan redirect URI yang sama. Catat di serah terima bahwa satu ketergantungan pada akun
+pribadi tersisa.</p>
+<hr>
+<h2>05 Buat akun pemilik n8n</h2>
+<p>Buka <code>http://localhost:5678</code>, buat akun pemilik memakai <strong>e-mail mentor</strong>. Simpan kata
+sandinya di penyimpanan rahasia kantor bersama kunci enkripsi.</p>
+<p><strong>Bukti:</strong> bisa keluar lalu masuk lagi dengan kata sandi yang baru disimpan.</p>
+<hr>
+<h2>06 Buat lima kredensial</h2>
+<p>Buat semuanya <strong>sebelum</strong> workflow diimpor, dan beri nama <strong>persis</strong> seperti di bawah. n8n
+mencocokkan kredensial berdasarkan nama saat impor, jadi penamaan yang tepat menghemat
+pemasangan satu per satu pada 19 node.</p>
+<table>
+<thead>
+<tr>
+<th>Nama persis</th>
+<th>Jenis</th>
+<th>Isinya</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Google Sheets account</code></td>
+<td>Google Sheets OAuth2 API</td>
+<td>Client ID dan Secret dari bagian 04</td>
+</tr>
+<tr>
+<td><code>Google Drive account</code></td>
+<td>Google Drive OAuth2 API</td>
+<td>Client ID dan Secret yang sama</td>
+</tr>
+<tr>
+<td><code>Gmail account</code></td>
+<td>Gmail OAuth2</td>
+<td>Client ID dan Secret yang sama</td>
+</tr>
+<tr>
+<td><code>survey form UAT Webhook Header</code></td>
+<td>Header Auth</td>
+<td>Name: <code>Authorization</code>, Value: <code>Bearer &lt;SURVEY_N8N_WEBHOOK_KEY&gt;</code></td>
+</tr>
+<tr>
+<td><code>survey form UAT Webhook HMAC</code></td>
+<td>Crypto</td>
+<td>secret apa adanya, tanpa tambahan apa pun</td>
+</tr>
+</tbody></table>
+<p>Tiga yang pertama menuntut mentor menekan izinkan pada jendela Google. Periksa lebih dulu
+bahwa alamat balikan yang ditampilkan n8n berbunyi
+<code>http://localhost:5678/rest/oauth2-credential/callback</code>; bila berbeda, daftarkan alamat itu
+juga di bagian 04 butir 6 sebelum mencoba.</p>
+<p><strong>Bukti:</strong> tombol uji sambungan hijau pada ketiga kredensial Google. Yang dua terakhir tidak
+punya tombol uji; keduanya baru terbukti pada uji asap di bagian 12.</p>
+<hr>
+<h2>07 Siapkan dan impor workflow</h2>
+<p>Ganti seluruh penanda ID spreadsheet di berkas workflow. Ada <strong>13 tempat</strong>, jadi jangan
+dikerjakan dengan mata:</p>
+<pre><code class="language-powershell">$id = &#39;&lt;isian 4&gt;&#39;
+(Get-Content .\survey form-2026-Proses-Pelaporan.sanitized.json -Raw) `
+  -replace &#39;REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID&#39;, $id |
+  Set-Content .\workflow-siap.json -Encoding utf8
+
+# Harus menjawab 0. Kalau bukan 0, ada yang belum terganti.
+(Select-String -Path .\workflow-siap.json -Pattern &#39;REPLACE_WITH_SURVEY_DATABASE_SPREADSHEET_ID&#39; -AllMatches).Matches.Count
+</code></pre>
+<p>Di n8n: Workflows → Import from File → pilih <code>workflow-siap.json</code>.</p>
+<p>Setelah terimpor, buka beberapa node dan pastikan kredensialnya terpasang. Bila ada node
+bertanda merah, pasangkan tangan sesuai tabel bagian 06.</p>
+<p><strong>Jangan diaktifkan dulu.</strong> Penanda <code>REPLACE_WITH_ERROR_WORKFLOW_ID</code> di pengaturan workflow
+baru diisi pada bagian 10.</p>
+<p><strong>Bukti:</strong> jumlah node terbaca <strong>53</strong>, dan tidak ada satu pun node bertanda merah.</p>
+<hr>
+<h2>08 Isi CONFIG dan Script Properties</h2>
+<h3>CONFIG, pada spreadsheet salinan</h3>
+<table>
+<thead>
+<tr>
+<th>Kunci</th>
+<th>Isi</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SURVEY_UAT_RUN_MODE</code></td>
+<td><code>UAT</code> — <strong>jangan diubah</strong>, workflow menolak nilai lain dan berhenti dengan galat</td>
+</tr>
+<tr>
+<td><code>SURVEY_UAT_MANAGER_EMAIL</code></td>
+<td>e-mail mentor</td>
+</tr>
+<tr>
+<td><code>SURVEY_UAT_QUESTIONNAIRE_FOLDER_ID</code></td>
+<td>isian 5</td>
+</tr>
+<tr>
+<td><code>SURVEY_UAT_REPORT_FOLDER_ID</code></td>
+<td>isian 6</td>
+</tr>
+</tbody></table>
+<p>Pastikan juga <code>KODE_WILAYAH</code> masih <code>7472</code>, dan <code>PENCACAH</code> serta <code>PEMERIKSA</code> terisi.</p>
+<h3>Script Properties, pada project Apps Script salinan</h3>
+<p>Dibuat di bagian 09, tetapi daftarnya dicatat di sini karena diambil dari script lama:</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Isi</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SURVEY_SPREADSHEET_ID</code></td>
+<td>isian 4 — <strong>bukan</strong> ID spreadsheet lama</td>
+</tr>
+<tr>
+<td><code>SURVEY_RESPONSE_COUNTER</code></td>
+<td>isian 7, disalin dari script lama</td>
+</tr>
+<tr>
+<td><code>SURVEY_N8N_WEBHOOK_URL</code></td>
+<td><code>https://&lt;isian 1&gt;/webhook/survey-2026-uat-report</code></td>
+</tr>
+<tr>
+<td><code>SURVEY_N8N_WEBHOOK_KEY</code></td>
+<td>disalin apa adanya dari script lama</td>
+</tr>
+<tr>
+<td><code>SURVEY_N8N_WEBHOOK_SECRET</code></td>
+<td>disalin apa adanya dari script lama</td>
+</tr>
+<tr>
+<td><code>SURVEY_WEBHOOK_ENABLED</code></td>
+<td><code>TRUE</code></td>
+</tr>
+</tbody></table>
+<p><strong>Bukti:</strong> CONFIG terbaca lengkap. Salah satu dari keempat kunci CONFIG yang kosong membuat
+workflow berhenti pada node <code>Validate UAT configuration</code> dengan pesan yang menyebut kunci
+mana yang kurang.</p>
+<hr>
+<h2>09 Salin project Apps Script dan deploy</h2>
+<p>Dari akun pribadi, bagikan project Apps Script ke e-mail mentor sebagai Editor.</p>
+<p><strong>Dari akun mentor</strong>, salin projectnya: buka Drive, temukan berkas project itu, klik kanan →
+Make a copy. Salinan dimiliki mentor dan memuat seluruh berkas kode.</p>
+<p>Script Properties <strong>tidak ikut tersalin</strong>. Buka Project Settings pada salinan, lalu isi
+keenam properti dari tabel bagian 08.</p>
+<p>Setelah <code>SURVEY_SPREADSHEET_ID</code> terisi, jalankan <code>setupDatabase()</code> sekali dari editor. Fungsi
+ini aman diulang: sheet yang sudah ada tidak dibuat ulang dan CONFIG yang sudah terisi tidak
+ditimpa. Perannya di sini memastikan struktur lengkap dan memicu dialog otorisasi Google
+untuk akun mentor.</p>
+<p>Lalu jalankan <code>clearConfigCache()</code>, dan Deploy → New deployment → Web app:</p>
+<ul>
+<li>Execute as: <strong>Me</strong>, yaitu mentor</li>
+<li>Who has access: <strong>Anyone</strong></li>
+</ul>
+<p>Catat URL-nya ke <strong>isian 9</strong>.</p>
+<p><strong>Bukti:</strong> buka URL itu dari HP. Formulirnya tampil, berlambang Office, bertuliskan
+&quot;government statistical office Kota Sample City&quot;. Kirim URL-nya.</p>
+<hr>
+<h2>10 Pasang pemberitahuan kegagalan</h2>
+<p>Tanpa ini, kegagalan hanya diketahui saat seseorang menyadari PDF tidak pernah datang, dan
+itu bisa berminggu-minggu kemudian.</p>
+<ol>
+<li>Buat workflow baru: satu node <strong>Error Trigger</strong>, satu node pengirim e-mail ke mentor.</li>
+<li>Isi pesannya dengan nama workflow, nama node yang gagal, dan tautan ke eksekusinya.</li>
+<li>Pada workflow pelaporan: Settings → Error Workflow → pilih workflow tadi.</li>
+<li><strong>Terbitkan</strong> kedua workflow, bukan sekadar simpan.</li>
+</ol>
+<p><strong>Bukti:</strong> matikan Gotenberg (<code>docker compose stop gotenberg</code>), picu pelaporan, dan pastikan
+e-mail pemberitahuan benar-benar masuk. Nyalakan lagi sesudahnya. Pemberitahuan yang belum
+pernah diuji sama saja dengan tidak ada.</p>
+<hr>
+<h2>11 Terbitkan workflow</h2>
+<p>n8n 2.x memisahkan draft dari versi terbit, dan webhook produksi menjalankan versi terbit.
+Perubahan yang hanya tersimpan sebagai draft tidak berpengaruh apa pun, meski antarmukanya
+melaporkan sukses.</p>
+<p><strong>Bukti:</strong> pada detail workflow, <code>versionId</code> sama dengan <code>activeVersionId</code>. Aktifkan
+workflow-nya.</p>
+<hr>
+<h2>12 Uji asap</h2>
+<p>Isi formulir dari HP lewat URL isian 9, seperti respondent biasa, memakai alamat e-mail yang
+benar-benar dapat dibuka. Catat jamnya. Tunggu sekitar satu menit.</p>
+<p>Periksa <strong>empat sumber</strong>, bukan satu:</p>
+<table>
+<thead>
+<tr>
+<th>Sumber</th>
+<th>Yang harus terlihat</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Lembar <code>WEBHOOK_LOG</code></td>
+<td>satu baris baru untuk response number itu, kolom <code>phase</code> berisi <code>fetch-ok</code>, status 202</td>
+</tr>
+<tr>
+<td>Daftar eksekusi n8n</td>
+<td>satu eksekusi baru berhasil, dan <code>trigger_source</code> bernilai <code>uat-webhook</code></td>
+</tr>
+<tr>
+<td>Folder arsip Drive milik mentor</td>
+<td><code>survey form-&lt;response number&gt;-questionnaire</code>, sekitar 150 KB</td>
+</tr>
+<tr>
+<td>Kotak surat</td>
+<td>dua e-mail: tanda terima ke respondent, questionnaire terisi ke mentor</td>
+</tr>
+</tbody></table>
+<p><code>trigger_source</code> harus <code>uat-webhook</code>. Nilai <code>uat-manual</code> berarti yang barusan dilihat picuan
+tangan, bukan jalur produksi — dan itu pernah menyesatkan penyusunnya berhari-hari.</p>
+<p>Periksa juga isinya, bukan hanya keberadaannya:</p>
+<ul>
+<li>Stempel waktu pada PDF sama dengan jam pengisian, tidak bergeser berjam-jam.</li>
+<li>Tanda terima tepat satu halaman.</li>
+<li>Nama lampiran berbentuk <code>survey form-&lt;response number&gt;-tanda-terima.pdf</code>, bukan deretan huruf acak.</li>
+<li>Seluruh kolom status pada <code>PDF_LEDGER</code> bernilai <code>DONE</code>.</li>
+<li><strong>Nomor responsnya melanjutkan urutan</strong>, tidak mengulang dari <code>000001</code>. Kalau mengulang,
+<code>SURVEY_RESPONSE_COUNTER</code> salah isi — perbaiki sekarang juga, sebelum ada pengisian lain.</li>
+</ul>
+<hr>
+<h2>13 Uji ketahanan</h2>
+<p>Tiga percobaan, ketiganya wajib.</p>
+<ol>
+<li><strong>Kiriman ganda.</strong> Kirim ulang response number yang sama. Tidak boleh muncul PDF kedua
+maupun e-mail kedua; lembar kendali harus menghentikannya.</li>
+<li><strong>Gotenberg mati.</strong> <code>docker compose stop gotenberg</code>, lalu isi formulir sekali lagi.
+Pengisian tetap harus tersimpan sempurna di spreadsheet — kegagalan pelaporan tidak boleh
+menggagalkan pengisian. Nyalakan lagi sesudahnya.</li>
+<li><strong>Panel administrasi tertutup.</strong> Dari HP dengan data seluler, matikan WiFi, lalu buka
+<code>https://&lt;isian 1&gt;/</code>. Harus 404. Bila yang muncul halaman masuk n8n, <strong>hentikan
+semuanya</strong> dan perbaiki <code>Caddyfile</code> — panel administrasi sedang terbuka ke seluruh
+internet.</li>
+</ol>
+<hr>
+<h2>14 Cetak ulang QR</h2>
+<p>URL respondent berubah, jadi QR yang lama menunjuk aplikasi yang salah.</p>
+<p>Bila bagian 01b sudah dikerjakan, ini bisa langsung dijalankan di komputer kantor dari
+<code>C:\survey form\qr-tool</code>:</p>
+<pre><code class="language-powershell">py tools/make_qr.py --url &quot;&lt;isian 9&gt;&quot; --outdir qr --slug survey-2026-baubau
+</code></pre>
+<p>Perintah ini membaca ulang QR yang baru dibuatnya memakai decoder yang berbeda dari
+pembuatnya, dan menghapus ketiga berkasnya bila hasil bacanya tidak sama persis dengan URL
+yang diminta. QR yang terlihat baik tetapi tidak terpindai adalah kegagalan yang baru
+ketahuan setelah dicetak dan disebarkan.</p>
+<p>Bila Python belum sempat dipasang, jalankan dari mesin kerja dengan tanda yang sama:</p>
+<pre><code class="language-bash">node tools/buat-qr.js --url &quot;&lt;isian 9&gt;&quot; --outdir qr --slug survey-2026-baubau
+</code></pre>
+<p><strong>Bukti:</strong> baris terakhir keluarannya menyebut hasil pindai sama persis dengan URL yang
+diminta, dan ketiga berkas benar-benar ada di folder <code>qr</code>.</p>
+<p><strong>Musnahkan cetakan QR yang lama.</strong> Selembar saja yang tertinggal dan tersebar akan
+mengirim respondent ke aplikasi yang tidak lagi dilayani siapa pun.</p>
+<hr>
+<h2>15 Pensiunkan susunan lama</h2>
+<p>Baru dikerjakan setelah bagian 12 dan 13 lulus seluruhnya.</p>
+<ol>
+<li>Pada project Apps Script <strong>lama</strong>, setel <code>SURVEY_WEBHOOK_ENABLED</code> menjadi <code>FALSE</code>.</li>
+<li>Hapus deployment Web App lama, atau ubah aksesnya menjadi &quot;Only myself&quot;.</li>
+<li>Biarkan spreadsheet, project, dan folder lama apa adanya. Itulah pegangannya.</li>
+<li><strong>Jangan matikan VPS hari ini.</strong> Matikan setelah susunan baru berjalan beberapa hari dan
+cadangannya pernah dipulihkan sekali.</li>
+</ol>
+<p>Butir 1 dan 2 mencegah keadaan yang paling merepotkan: dua aplikasi hidup yang menulis ke dua
+spreadsheet berbeda, sehingga data respondent terbelah tanpa ada yang menyadarinya.</p>
+<hr>
+<h2>16 Cadangkan dan buktikan nyala otomatis</h2>
+<pre><code class="language-powershell">New-Item -ItemType Directory -Force C:\survey form\backup | Out-Null
+docker run --rm -v n8n_n8n_data:/data -v &quot;C:/survey form/backup:/backup&quot; `
+  alpine tar czf &quot;/backup/n8n-$(Get-Date -Format yyyyMMdd).tar.gz&quot; -C /data .
+Get-ChildItem C:\survey form\backup | Select-Object Name,Length,LastWriteTime
+</code></pre>
+<p>Perhatikan tanda kutip dan garis miring maju pada jalur Windows. Tanpa kutip, PowerShell
+membaca titik dua pada <code>C:\</code> sebagai pemisah dan perintahnya gagal dengan pesan yang
+menyesatkan. Nama volume mengikuti nama folder susunan; pastikan dengan <code>docker volume ls</code>
+bila perintah di atas mengeluh volumenya tidak ditemukan.</p>
+<p>Lalu nyalakan ulang komputer, masuk seperti biasa, tunggu dua menit, dan jalankan
+<code>docker compose ps</code> dari <code>C:\survey form\n8n</code>.</p>
+<p><strong>Bukti:</strong> berkas <code>.tar.gz</code> ada dan bukan nol byte, dan keempat layanan <code>running</code> tanpa
+disentuh sama sekali.</p>
+<p>Docker Desktop menyala saat pengguna <strong>masuk</strong>, bukan saat komputer menyala. Komputer yang
+dinyalakan lalu ditinggal di layar masuk tidak menjalankan apa pun.</p>
+<hr>
+<h2>Bila mentok</h2>
+<table>
+<thead>
+<tr>
+<th>Gejala</th>
+<th>Periksa lebih dulu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Skrip berhenti di <code>connect.ngrok-agent.com tidak terjangkau</code></td>
+<td>Jaringan kantor memblokir ngrok. Jangan diakali; kirim kabar, ada dua jalur pengganti yang sudah disiapkan</td>
+</tr>
+<tr>
+<td>Alamat publik tidak menjawab sama sekali</td>
+<td><code>docker compose logs terowongan</code>. Bila mengeluh pada <code>--url</code>, ganti perintahnya menjadi <code>http --domain=&lt;isian 1&gt; gerbang:8080</code></td>
+</tr>
+<tr>
+<td>Alamat publik menjawab 404</td>
+<td>Jalur pada <code>Caddyfile</code> tidak sama persis dengan <code>/webhook/survey-2026-uat-report</code></td>
+</tr>
+<tr>
+<td>Webhook menjawab HTML, bukan JSON</td>
+<td>Halaman peringatan ngrok. Kirim kabar; perlu satu header tambahan pada Apps Script dan satu deployment baru</td>
+</tr>
+<tr>
+<td>Pengisian tersimpan, tetapi tidak ada eksekusi n8n</td>
+<td>Baca kolom <code>phase</code> pada <code>WEBHOOK_LOG</code>. Kolom itu langsung menyebut penyebabnya</td>
+</tr>
+<tr>
+<td>Eksekusi gagal pada pembuatan PDF</td>
+<td><code>docker compose logs gotenberg</code>, lalu uji kesehatannya dari bagian 01</td>
+</tr>
+<tr>
+<td>Eksekusi gagal pada langkah yang menyentuh Google</td>
+<td>Uji sambungan kredensial. Persetujuan OAuth dapat kedaluwarsa, terutama bila layar persetujuan masih Testing</td>
+</tr>
+<tr>
+<td>Stempel waktu PDF meleset berjam-jam</td>
+<td><code>docker compose exec n8n date</code></td>
+</tr>
+<tr>
+<td>Perubahan workflow tidak berpengaruh</td>
+<td>Bandingkan <code>versionId</code> dengan <code>activeVersionId</code>. Kemungkinan besar belum diterbitkan</td>
+</tr>
+<tr>
+<td>PDF atau e-mail terkirim dua kali</td>
+<td>Periksa <code>PDF_LEDGER</code>. Bila barisnya tersangkut pada <code>PROCESSING</code>, pekerjaan sebelumnya berhenti di tengah jalan</td>
+</tr>
+</tbody></table>
+<p><strong>Pembatalan, kapan pun.</strong> Belum ada yang dihapus dan belum ada tautan yang tersebar, jadi
+berhenti di bagian mana pun tidak merugikan apa pun. Susunan lama masih utuh dan masih
+melayani sampai bagian 15 dikerjakan. Jangan menghapus apa pun hari ini kecuali yang
+disebut di bagian 15.</p>
+
+</div>
+</body>
+</html>

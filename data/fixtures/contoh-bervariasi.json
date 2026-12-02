@@ -1,0 +1,182 @@
+{
+ "responseId": "SURVEY26-7472-000098",
+ "respondentt": {
+  "response_id": "SURVEY26-7472-000098",
+  "submission_uuid": "fixture-tanpa-data-pribadi",
+  "created_at": "2026-08-13 7:51:26",
+  "started_at": "2026-08-12T23:35:19.342Z",
+  "completed_at": "2026-08-13 7:51:26",
+  "duration_seconds": "967",
+  "nama": "Respondent Contoh",
+  "email": "contoh@example.invalid",
+  "no_hp": "080000000000",
+  "jenis_kelamin_code": "1",
+  "jenis_kelamin_label": "Laki-laki",
+  "pendidikan_code": "3",
+  "pendidikan_label": "D4/S1",
+  "umur_code": "2",
+  "umur_label": "17 - 25 tahun",
+  "disabilitas_status_code": "2",
+  "disabilitas_status_label": "Tidak",
+  "disabilitas_jenis_code": "",
+  "disabilitas_jenis_label": "",
+  "pekerjaan_code": "1",
+  "pekerjaan_label": "Pelajar/Mahasiswa",
+  "pekerjaan_lain": "",
+  "organization_id": "",
+  "organization_nama": "",
+  "kategori_organization_code": "2",
+  "kategori_organization_label": "Kementerian & Lembaga Pemerintah",
+  "kategori_organization_lain": "",
+  "pemanfaatan_code": "1",
+  "pemanfaatan_label": "Tugas Sekolah/Tugas Kuliah",
+  "pemanfaatan_lain": "",
+  "jenis_layanan_bitmask": "1",
+  "sarana_layanan_bitmask": "8",
+  "sarana_utama_code": "8",
+  "sarana_utama_label": "Surat/E-mail",
+  "sarana_lain": "",
+  "blok3_ditampilkan": "YA",
+  "jumlah_kebutuhan_data": "1",
+  "kode_wilayah": "",
+  "nomor_urut": "1",
+  "pencacah": "",
+  "pemeriksa": "",
+  "app_version": "1.0.0"
+ },
+ "currentServices": [
+  {
+   "id": "SURVEY26-000001-L1",
+   "response_id": "SURVEY26-7472-000098",
+   "group_type": "JENIS_LAYANAN",
+   "option_code": "1",
+   "option_label": "Perpustakaan",
+   "other_text": "",
+   "created_at": "2026-08-13 7:51:26"
+  },
+  {
+   "id": "SURVEY26-000001-S1",
+   "response_id": "SURVEY26-7472-000098",
+   "group_type": "SARANA_LAYANAN",
+   "option_code": "8",
+   "option_label": "Surat/E-mail",
+   "other_text": "",
+   "created_at": "2026-08-13 7:51:26"
+  }
+ ],
+ "currentSatisfaction": {
+  "response_id": "SURVEY26-7472-000098",
+  "q01": "9",
+  "q02": "8",
+  "q03": "7",
+  "q04": "8",
+  "q05": "7",
+  "q06": "7",
+  "q07": "9",
+  "q08": "7",
+  "q09": "8",
+  "q10": "9",
+  "q11": "8",
+  "q12": "9",
+  "q13": "8",
+  "q14": "9",
+  "q15": "8",
+  "q16": "9",
+  "created_at": "2026-08-13 7:51:26"
+ },
+ "currentNeeds": [
+  {
+   "kebutuhan_id": "SURVEY26-000001-D1",
+   "response_id": "SURVEY26-7472-000098",
+   "urutan": "1",
+   "nama_data": "jumlah inflasi",
+   "master_product_id": "",
+   "status_perolehan_code": "1",
+   "status_perolehan_label": "Ya, sesuai",
+   "jenis_sumber_code": "1",
+   "jenis_sumber_label": "Publikasi",
+   "judul_sumber": "baubau dalam angka",
+   "tahun_sumber": "2025",
+   "digunakan_pembangunan_code": "2",
+   "digunakan_pembangunan_label": "Tidak",
+   "nilai_kualitas": "9",
+   "source_type": "MANUAL",
+   "created_at": "2026-08-13 7:51:26"
+  }
+ ],
+ "currentNotes": null,
+ "currentForm": [
+  {
+   "Pertanyaan": "BLOK II — KEPUASAN TERHADAP PELAYANAN",
+   "Jawaban": ""
+  },
+  {
+   "Pertanyaan": "1. Informasi pelayanan pada unit layanan ini tersedia melalui media elektronik maupun non elektronik.",
+   "Jawaban": "9"
+  },
+  {
+   "Pertanyaan": "2. Persyaratan pelayanan yang ditetapkan mudah dipenuhi/disiapkan oleh konsumen.",
+   "Jawaban": "8"
+  },
+  {
+   "Pertanyaan": "3. Prosedur/alur pelayanan yang ditetapkan mudah diikuti/dilakukan.",
+   "Jawaban": "7"
+  },
+  {
+   "Pertanyaan": "4. Jangka waktu penyelesaian pelayanan yang diterima sesuai dengan yang ditetapkan.",
+   "Jawaban": "8"
+  },
+  {
+   "Pertanyaan": "5. Biaya pelayanan yang dibayarkan sesuai dengan biaya yang ditetapkan.",
+   "Jawaban": "7"
+  },
+  {
+   "Pertanyaan": "6. Produk pelayanan yang diterima sesuai dengan yang dijanjikan.",
+   "Jawaban": "7"
+  },
+  {
+   "Pertanyaan": "7. Sarana dan prasarana pendukung pelayanan memberikan kenyamanan.",
+   "Jawaban": "9"
+  },
+  {
+   "Pertanyaan": "8. Data Office mudah diakses melalui sarana utama yang digunakan: PST datang langsung.",
+   "Jawaban": "7"
+  },
+  {
+   "Pertanyaan": "9. Petugas pelayanan dan/atau aplikasi pelayanan online merespon dengan baik.",
+   "Jawaban": "8"
+  },
+  {
+   "Pertanyaan": "10. Petugas pelayanan dan/atau aplikasi pelayanan online mampu memberikan informasi yang jelas.",
+   "Jawaban": "9"
+  },
+  {
+   "Pertanyaan": "11. Fasilitas pengaduan PST mudah diakses.",
+   "Jawaban": "8"
+  },
+  {
+   "Pertanyaan": "12. Tidak ada diskriminasi dalam pelayanan.",
+   "Jawaban": "9"
+  },
+  {
+   "Pertanyaan": "13. Tidak ada pelayanan di luar prosedur/kecurangan pelayanan.",
+   "Jawaban": "8"
+  },
+  {
+   "Pertanyaan": "14. Tidak ada penerimaan gratifikasi.",
+   "Jawaban": "9"
+  },
+  {
+   "Pertanyaan": "15. Tidak ada pungutan liar (pungli) dalam pelayanan.",
+   "Jawaban": "8"
+  },
+  {
+   "Pertanyaan": "16. Tidak ada praktik percaloan dalam pelayanan.",
+   "Jawaban": "9"
+  },
+  {
+   "Pertanyaan": "BLOK III — KEBUTUHAN DATA",
+   "Jawaban": ""
+  }
+ ]
+}

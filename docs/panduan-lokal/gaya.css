@@ -1,0 +1,25 @@
+/* Gaya bersama kedua dokumen. Dipisah supaya deck dan runbook tidak saling menyalin. */
+:root{
+  --tinta:#15243a; --lembut:#5a6b84; --garis:#d6dde8; --latar:#ffffff;
+  --aksen:#1c4f8f; --aksen-muda:#eaf1fa; --tanda:#b45309; --aman:#166534;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:var(--tinta);
+  font-size:11pt;line-height:1.55;background:var(--latar);
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{line-height:1.25;font-weight:700}
+code,pre{font-family:Consolas,"Courier New",monospace}
+pre{background:#0f1c2e;color:#e6edf7;padding:10px 13px;border-radius:5px;
+  font-size:9pt;line-height:1.5;overflow-wrap:break-word;white-space:pre-wrap}
+pre .c{color:#8fa8c4}
+code{background:var(--aksen-muda);color:var(--aksen);padding:1px 5px;
+  border-radius:3px;font-size:0.92em}
+pre code{background:none;color:inherit;padding:0}
+table{border-collapse:collapse;width:100%;font-size:9.5pt}
+th{background:var(--aksen-muda);color:var(--aksen);text-align:left;
+  padding:7px 10px;border-bottom:2px solid var(--aksen);font-weight:700}
+td{padding:6px 10px;border-bottom:1px solid var(--garis);vertical-align:top}
+tr{break-inside:avoid}
+.kecil{font-size:9pt;color:var(--lembut)}
+.tanda{color:var(--tanda);font-weight:700}
+.aman{color:var(--aman);font-weight:700}

@@ -1,0 +1,1255 @@
+<script>
+/*
+  Alur aplikasi survey form Digital.
+
+  State disimpan di satu objek dan halaman digambar ulang dari state itu. Yang sengaja
+  tidak memicu gambar ulang adalah ketikan pada kolom teks, karena menggambar ulang di
+  tengah pengetikan akan memindahkan kursor respondent.
+
+  Aturan tampil pertanyaan tidak ada di berkas ini. Semuanya dipanggil dari RULES, sumber
+  yang sama dengan yang dipakai server sebelum menulis ke spreadsheet.
+*/
+
+(function () {
+  'use strict';
+
+  var DEF = SURVEY_DEF;
+  var boot = window.__BOOTSTRAP__ || {};
+  var CONFIG = boot.config || DEF.configDefaults;
+  var DRAFT_KEY = 'survey_draft_' + DEF.meta.surveyYear;
+
+  /* ------------------------------------------------------------------- state */
+
+  function newFormData() {
+    return {
+      respondentt: {
+        nama: '', email: '', noHp: '',
+        jenisKelamin: '', pendidikan: '', umur: '',
+        disabilitasStatus: '', disabilitasJenis: '',
+        pekerjaan: '', pekerjaanLain: '',
+        organizationId: '', organizationNama: '',
+        kategoriOrganization: '', kategoriOrganizationLain: '',
+        pemanfaatan: '', pemanfaatanLain: ''
+      },
+      services: [],
+      channels: [],
+      channelOther: '',
+      channelPrimary: '',
+      satisfaction: {},
+      dataNeeds: [],
+      notes: '',
+      meta: { startedAt: '', submissionUuid: '' }
+    };
+  }
+
+  function newDataNeed() {
+    return {
+      namaData: '', masterProductId: '', sourceType: 'MANUAL',
+      statusPerolehan: '', jenisSumber: [], judulSumber: '', tahunSumber: '',
+      digunakanPembangunan: '', nilaiKualitas: ''
+    };
+  }
+
+  /**
+   * Draft yang tersimpan bisa berasal dari versi sebelumnya, ketika jenis sumber data
+   * masih satu pilihan dan disimpan sebagai string. Bentuknya diseragamkan di sini
+   * supaya sisa aplikasi selalu berurusan dengan daftar kode.
+   */
+  function normalizeFormData(data) {
+    data = data || newFormData();
+    var items = data.dataNeeds || [];
+    for (var i = 0; i < items.length; i++) {
+      items[i].jenisSumber = RULES.toCodeList(items[i].jenisSumber);
+    }
+    data.dataNeeds = items;
+    return data;
+  }
+
+  var state = {
+    screen: 'landing',
+    stepId: 'identitas',
+    data: newFormData(),
+    errors: {},
+    showErrors: false,
+    submitting: false,
+    submitError: '',
+    result: null,
+    draftRestored: false,
+    organizationPilihan: null,
+    pendingDelete: -1
+  };
+
+  /* --------------------------------------------------------------------- api */
+
+  function call(name, args) {
+    return new Promise(function (resolve, reject) {
+      if (window.google && window.google.script && window.google.script.run) {
+        var runner = window.google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject);
+        runner[name].apply(runner, args || []);
+      } else if (window.MOCK_API && window.MOCK_API[name]) {
+        window.MOCK_API[name].apply(null, args || []).then(resolve, reject);
+      } else {
+        reject(new Error('Layanan tidak tersedia.'));
+      }
+    });
+  }
+
+  function uuid() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      var v = c === 'x' ? r : ((r & 0x3) | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  /* ------------------------------------------------------------------- draft */
+
+  var draftTimer = null;
+
+  function autosaveEnabled() {
+    return RULES.isTrue(CONFIG.AUTOSAVE_ENABLED);
+  }
+
+  function saveDraft() {
+    if (!autosaveEnabled()) return;
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () {
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          savedAt: new Date().toISOString(),
+          screen: state.screen,
+          stepId: state.stepId,
+          data: state.data,
+          organizationPilihan: state.organizationPilihan
+        }));
+      } catch (e) {
+        // Penyimpanan lokal penuh atau diblokir. Survei tetap bisa dilanjutkan.
+      }
+    }, 400);
+  }
+
+  function loadDraft() {
+    if (!autosaveEnabled()) return null;
+    try {
+      var raw = window.localStorage.getItem(DRAFT_KEY);
+      if (!raw) return null;
+      var draft = JSON.parse(raw);
+      var ttlHours = RULES.intConfig(CONFIG, 'DRAFT_TTL_HOURS', 12);
+      var age = (new Date().getTime() - new Date(draft.savedAt).getTime()) / 3600000;
+      if (isNaN(age) || age > ttlHours) { clearDraft(); return null; }
+      return draft;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearDraft() {
+    try { window.localStorage.removeItem(DRAFT_KEY); } catch (e) { /* diabaikan */ }
+  }
+
+  /* --------------------------------------------------------------- navigasi */
+
+  function steps() {
+    return RULES.visibleSteps(state.data, DEF);
+  }
+
+  function stepIndex() {
+    var list = steps();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === state.stepId) return i;
+    }
+    return 0;
+  }
+
+  function currentStep() {
+    return steps()[stepIndex()];
+  }
+
+  function goToStep(id) {
+    state.stepId = id;
+    state.showErrors = false;
+    state.errors = {};
+    state.pendingDelete = -1;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function goNext() {
+    var step = currentStep();
+    if (step.id === 'review') { submit(); return; }
+
+    var errors = RULES.validateStep(step.id, state.data, CONFIG, DEF);
+    if (errors.length > 0) { applyErrors(errors); return; }
+
+    var list = steps();
+    var next = list[stepIndex() + 1];
+    if (next) goToStep(next.id);
+  }
+
+  function goBack() {
+    var list = steps();
+    var index = stepIndex();
+    if (index === 0) {
+      state.screen = 'landing';
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    goToStep(list[index - 1].id);
+  }
+
+  function applyErrors(errors) {
+    state.errors = {};
+    for (var i = 0; i < errors.length; i++) {
+      state.errors[errors[i].field] = errors[i].message;
+    }
+    state.showErrors = true;
+    render();
+    focusFirstError();
+  }
+
+  function focusFirstError() {
+    window.setTimeout(function () {
+      var node = document.querySelector('.field--invalid, .rating--invalid');
+      if (!node) return;
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var input = node.querySelector('input, textarea, button');
+      if (input && input.focus) input.focus({ preventScroll: true });
+    }, 30);
+  }
+
+  function errorOf(name) {
+    return state.showErrors ? (state.errors[name] || '') : '';
+  }
+
+  /* -------------------------------------------------------------- mutasi data */
+
+  function setRespondentt(key, value, rerender) {
+    state.data.respondentt[key] = value;
+    if (state.showErrors) delete state.errors[key];
+    saveDraft();
+    if (rerender) render();
+  }
+
+  function toggleInList(list, code) {
+    var index = list.indexOf(code);
+    if (index > -1) list.splice(index, 1);
+    else list.push(code);
+    list.sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); });
+  }
+
+  /* ------------------------------------------------------------------ render */
+
+  var root = document.getElementById('app');
+
+  function render() {
+    UI.clear(root);
+    if (state.screen === 'landing') { root.appendChild(renderLanding()); return; }
+    if (state.screen === 'success') { root.appendChild(renderSuccess()); return; }
+    // Topbar dan progress dilekatkan jadi satu masthead supaya posisi langkah tetap
+    // terlihat saat respondent menggulir daftar panjang (16 indikator).
+    var head = UI.h('div', { class: 'masthead' }, [renderTopbar(), renderProgress()]);
+    root.appendChild(head);
+    var main = UI.h('main', { class: 'main' });
+    main.appendChild(renderCurrentStep());
+    root.appendChild(main);
+    root.appendChild(renderFooter());
+  }
+
+  function renderTopbar() {
+    return UI.h('header', { class: 'topbar' }, [
+      UI.h('div', { class: 'topbar__mark' }, UI.logo('topbar__logo')),
+      UI.h('div', {}, [
+        UI.h('div', { class: 'topbar__title', text: DEF.meta.title }),
+        UI.h('div', { class: 'topbar__sub', text: DEF.meta.subtitle })
+      ])
+    ]);
+  }
+
+  function renderProgress() {
+    var list = steps();
+    var index = stepIndex();
+    var percent = Math.round(((index + 1) / list.length) * 100);
+    var segs = [];
+    for (var i = 0; i < list.length; i++) {
+      var cls = 'pbar__seg';
+      if (i < index) cls += ' pbar__seg--done';
+      else if (i === index) cls += ' pbar__seg--current';
+      segs.push(UI.h('span', { class: cls }));
+    }
+    return UI.h('div', { class: 'progress' },
+      UI.h('div', { class: 'progress__inner' }, [
+        UI.h('div', { class: 'pbar', role: 'progressbar',
+          'aria-valuenow': String(index + 1), 'aria-valuemin': '1',
+          'aria-valuemax': String(list.length),
+          'aria-label': 'Langkah ' + (index + 1) + ' dari ' + list.length }, segs),
+        UI.h('div', { class: 'progress__meta' }, [
+          UI.h('span', { text: 'Langkah ' + (index + 1) + ' dari ' + list.length }),
+          UI.h('span', { text: percent + '%' })
+        ])
+      ]));
+  }
+
+  function renderFooter() {
+    var step = currentStep();
+    var isReview = step.id === 'review';
+    var label = isReview ? 'Kirim Survei' : 'Lanjut';
+
+    var nextChildren;
+    if (state.submitting) {
+      nextChildren = [UI.h('span', { class: 'spinner' }), 'Mengirim...'];
+    } else {
+      nextChildren = [label, UI.icon(isReview ? 'send' : 'arrowRight', 'btn__icon')];
+    }
+    var nextBtn = UI.h('button', {
+      type: 'button',
+      class: 'btn btn--primary',
+      disabled: state.submitting,
+      onclick: goNext
+    }, nextChildren);
+
+    return UI.h('div', { class: 'footerbar' },
+      UI.h('div', { class: 'footerbar__inner' }, [
+        UI.h('button', {
+          type: 'button', class: 'btn btn--ghost',
+          disabled: state.submitting, onclick: goBack
+        }, [UI.icon('arrowLeft', 'btn__icon'), 'Kembali']),
+        nextBtn
+      ]));
+  }
+
+  function stepCard(step, children) {
+    return UI.h('section', { class: 'card' }, [
+      UI.h('p', { class: 'step-eyebrow', text: step.subtitle }),
+      UI.h('h2', { class: 'step-title', text: step.title }),
+      UI.h('hr', { class: 'step-rule' }),
+      children
+    ]);
+  }
+
+  function renderCurrentStep() {
+    var step = currentStep();
+    var wrap = UI.h('div');
+
+    if (state.draftRestored) {
+      wrap.appendChild(UI.h('div', { class: 'draft-bar' }, [
+        UI.icon('info'),
+        UI.h('span', { text: 'Jawaban sebelumnya dipulihkan dari perangkat ini.' }),
+        UI.h('button', {
+          type: 'button', class: 'btn--link', text: 'Mulai baru',
+          onclick: startFresh
+        })
+      ]));
+    }
+
+    var renderer = {
+      identitas: renderIdentitas,
+      profil: renderProfil,
+      layanan: renderLayanan,
+      kepuasan: renderKepuasan,
+      kebutuhan: renderKebutuhan,
+      catatan: renderCatatan,
+      review: renderReview
+    }[step.id];
+
+    wrap.appendChild(stepCard(step, renderer()));
+    return wrap;
+  }
+
+  /* ---------------------------------------------------------------- landing */
+
+  function renderLanding() {
+    var wrap = UI.h('div');
+
+    var hero = UI.h('header', { class: 'hero' },
+      UI.h('div', { class: 'hero__inner' }, [
+        UI.h('div', { class: 'hero__logo-tile' }, UI.logo('hero__logo')),
+        UI.h('h1', { class: 'hero__title', text: DEF.meta.title }),
+        UI.h('p', { class: 'hero__org', text: DEF.meta.subtitle })
+      ]));
+
+    var facts = [
+      { icon: 'clock', text: DEF.meta.durasi },
+      { icon: 'shield', text: DEF.meta.kerahasiaan },
+      { icon: 'calendar', text: DEF.meta.periode }
+    ];
+    var factNodes = [];
+    for (var i = 0; i < facts.length; i++) {
+      factNodes.push(UI.h('div', { class: 'fact' }, [
+        UI.h('span', { class: 'fact__icon', 'aria-hidden': 'true' }, UI.icon(facts[i].icon)),
+        UI.h('span', { text: facts[i].text })
+      ]));
+    }
+
+    var legalItems = [];
+    for (var j = 0; j < DEF.meta.dasarHukum.length; j++) {
+      legalItems.push(UI.h('li', { text: DEF.meta.dasarHukum[j] }));
+    }
+
+    var card = UI.h('section', { class: 'card' }, [
+      UI.h('p', { class: 'landing__intro', text: DEF.meta.intro }),
+      UI.h('div', { class: 'landing__facts' }, factNodes),
+      UI.h('div', { class: 'legal' }, [
+        UI.h('strong', { text: 'Dasar hukum' }),
+        UI.h('ol', {}, legalItems)
+      ])
+    ]);
+
+    var draft = state.draftRestored
+      ? UI.h('button', {
+          type: 'button', class: 'btn btn--ghost',
+          onclick: startFresh
+        }, [UI.icon('plus', 'btn__icon'), 'Mulai baru'])
+      : null;
+
+    var main = UI.h('main', { class: 'main main--overlap' }, card);
+    var footer = UI.h('div', { class: 'footerbar' },
+      UI.h('div', { class: 'footerbar__inner' }, [
+        draft,
+        UI.h('button', {
+          type: 'button', class: 'btn btn--primary',
+          onclick: startSurvey
+        }, [state.draftRestored ? 'Lanjutkan Pengisian' : 'Mulai Survei',
+            UI.icon('arrowRight', 'btn__icon')])
+      ]));
+
+    wrap.appendChild(hero);
+    wrap.appendChild(main);
+    wrap.appendChild(footer);
+    return wrap;
+  }
+
+  function startSurvey() {
+    if (!state.data.meta.submissionUuid) {
+      state.data.meta.submissionUuid = uuid();
+      state.data.meta.startedAt = new Date().toISOString();
+    }
+    state.screen = 'form';
+    saveDraft();
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function startFresh() {
+    clearDraft();
+    state = {
+      screen: 'landing', stepId: 'identitas', data: newFormData(),
+      errors: {}, showErrors: false, submitting: false, submitError: '',
+      result: null, draftRestored: false, organizationPilihan: null, pendingDelete: -1
+    };
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /* -------------------------------------------------------------- Blok I (1) */
+
+  function renderIdentitas() {
+    var r = state.data.respondentt;
+    var opts = DEF.options;
+    var nodes = [];
+
+    nodes.push(UI.field(
+      { label: 'Nama lengkap' + (RULES.isTrue(CONFIG.REQUIRE_NAMA) ? '' : ' (opsional)'),
+        name: 'nama', id: 'f-nama', error: errorOf('nama') },
+      UI.textInput({
+        id: 'f-nama', value: r.nama, placeholder: 'Nama Anda', maxlength: 150,
+        autocomplete: 'name',
+        onInput: function (v) { setRespondentt('nama', v); }
+      })));
+
+    nodes.push(UI.field(
+      { label: 'E-mail' + (RULES.isTrue(CONFIG.REQUIRE_EMAIL) ? '' : ' (opsional)'),
+        name: 'email', id: 'f-email', error: errorOf('email') },
+      UI.textInput({
+        id: 'f-email', value: r.email, type: 'email', inputmode: 'email',
+        placeholder: 'nama@email.com', maxlength: 150, autocomplete: 'email',
+        onInput: function (v) { setRespondentt('email', v); }
+      })));
+
+    nodes.push(UI.field(
+      { label: 'Nomor handphone' + (RULES.isTrue(CONFIG.REQUIRE_HP) ? '' : ' (opsional)'),
+        hint: 'Hanya dipakai untuk keperluan survei.',
+        name: 'noHp', id: 'f-hp', error: errorOf('noHp') },
+      UI.textInput({
+        id: 'f-hp', value: r.noHp, type: 'tel', inputmode: 'tel',
+        placeholder: '081234567890', maxlength: 20, autocomplete: 'tel',
+        onInput: function (v) { setRespondentt('noHp', v); }
+      })));
+
+    nodes.push(UI.field(
+      { label: 'Jenis kelamin', name: 'jenisKelamin', error: errorOf('jenisKelamin') },
+      UI.choiceGroup({
+        options: opts.jenisKelamin, value: r.jenisKelamin, columns: 2,
+        onSelect: function (code) { setRespondentt('jenisKelamin', code, true); }
+      })));
+
+    nodes.push(UI.field(
+      { label: 'Pendidikan tertinggi yang ditamatkan', name: 'pendidikan',
+        error: errorOf('pendidikan') },
+      UI.choiceGroup({
+        options: opts.pendidikan, value: r.pendidikan,
+        onSelect: function (code) { setRespondentt('pendidikan', code, true); }
+      })));
+
+    nodes.push(UI.field(
+      { label: 'Umur', name: 'umur', error: errorOf('umur') },
+      UI.choiceGroup({
+        options: opts.umur, value: r.umur,
+        onSelect: function (code) { setRespondentt('umur', code, true); }
+      })));
+
+    var disabilitas = [UI.choiceGroup({
+      options: opts.disabilitasStatus, value: r.disabilitasStatus, columns: 2,
+      onSelect: function (code) {
+        if (code !== '1') state.data.respondentt.disabilitasJenis = '';
+        setRespondentt('disabilitasStatus', code, true);
+      }
+    })];
+
+    if (RULES.showDisabilityType(state.data)) {
+      disabilitas.push(UI.h('div', { class: 'subfield' },
+        UI.field(
+          { label: 'Jenis disabilitas yang Anda miliki atau dampingi',
+            name: 'disabilitasJenis', error: errorOf('disabilitasJenis') },
+          UI.choiceGroup({
+            options: opts.disabilitasJenis, value: r.disabilitasJenis,
+            onSelect: function (code) { setRespondentt('disabilitasJenis', code, true); }
+          }))));
+    }
+
+    nodes.push(UI.field(
+      { label: 'Apakah Anda penyandang disabilitas atau pendamping penyandang disabilitas?',
+        name: 'disabilitasStatus', error: errorOf('disabilitasStatus') },
+      UI.h('div', {}, disabilitas)));
+
+    return nodes;
+  }
+
+  /* -------------------------------------------------------------- Blok I (2) */
+
+  function renderProfil() {
+    var r = state.data.respondentt;
+    var opts = DEF.options;
+    var nodes = [];
+
+    var pekerjaan = [UI.choiceGroup({
+      options: opts.pekerjaan, value: r.pekerjaan,
+      onSelect: function (code) {
+        if (code !== '7') state.data.respondentt.pekerjaanLain = '';
+        setRespondentt('pekerjaan', code, true);
+      }
+    })];
+    if (RULES.showJobOther(state.data)) {
+      pekerjaan.push(UI.h('div', { class: 'subfield' },
+        UI.field(
+          { label: 'Sebutkan pekerjaan Anda', name: 'pekerjaanLain',
+            error: errorOf('pekerjaanLain') },
+          UI.textInput({
+            value: r.pekerjaanLain, maxlength: 150, placeholder: 'Contoh: Ibu rumah tangga',
+            onInput: function (v) { setRespondentt('pekerjaanLain', v); }
+          }))));
+    }
+    nodes.push(UI.field(
+      { label: 'Pekerjaan utama', name: 'pekerjaan', error: errorOf('pekerjaan') },
+      UI.h('div', {}, pekerjaan)));
+
+    nodes.push(UI.field(
+      { label: 'Nama organization atau tempat bekerja (opsional)',
+        hint: 'Ketik minimal 2 huruf. Kategori organization akan terisi otomatis bila ' +
+              'organization ditemukan.',
+        name: 'organizationNama' },
+      UI.autocomplete({
+        value: r.organizationNama,
+        selected: state.organizationPilihan,
+        placeholder: 'Contoh: Dinas Pendidikan',
+        minChars: RULES.intConfig(CONFIG, 'AUTOCOMPLETE_MIN_CHARS', 2),
+        manualHint: 'Simpan sebagai organization baru',
+        search: function (q) { return call('searchOrganization', [q]); },
+        onInput: function (v) {
+          state.data.respondentt.organizationNama = v;
+          state.data.respondentt.organizationId = '';
+          saveDraft();
+        },
+        onSelect: function (item) {
+          state.organizationPilihan = item;
+          state.data.respondentt.organizationId = item.id;
+          state.data.respondentt.organizationNama = item.label;
+          if (item.metadata && item.metadata.kategoriKode) {
+            state.data.respondentt.kategoriOrganization = item.metadata.kategoriKode;
+            state.data.respondentt.kategoriOrganizationLain = '';
+          }
+          saveDraft();
+          render();
+        },
+        onManual: function (text) {
+          state.organizationPilihan = null;
+          state.data.respondentt.organizationId = '';
+          state.data.respondentt.organizationNama = text;
+          saveDraft();
+          render();
+        },
+        onClear: function () {
+          state.organizationPilihan = null;
+          state.data.respondentt.organizationId = '';
+          state.data.respondentt.organizationNama = '';
+          saveDraft();
+          render();
+        }
+      })));
+
+    var kategori = [UI.choiceGroup({
+      options: opts.kategoriOrganization, value: r.kategoriOrganization,
+      onSelect: function (code) {
+        if (code !== '9') state.data.respondentt.kategoriOrganizationLain = '';
+        setRespondentt('kategoriOrganization', code, true);
+      }
+    })];
+    if (RULES.showKategoriOther(state.data)) {
+      kategori.push(UI.h('div', { class: 'subfield' },
+        UI.field(
+          { label: 'Sebutkan kategori organization', name: 'kategoriOrganizationLain',
+            error: errorOf('kategoriOrganizationLain') },
+          UI.textInput({
+            value: r.kategoriOrganizationLain, maxlength: 150,
+            onInput: function (v) { setRespondentt('kategoriOrganizationLain', v); }
+          }))));
+    }
+    nodes.push(UI.field(
+      { label: 'Kategori organization',
+        hint: state.organizationPilihan ? 'Terisi otomatis dari daftar organization. Masih bisa diubah.' : '',
+        name: 'kategoriOrganization', error: errorOf('kategoriOrganization') },
+      UI.h('div', {}, kategori)));
+
+    var pemanfaatan = [UI.choiceGroup({
+      options: opts.pemanfaatan, value: r.pemanfaatan,
+      onSelect: function (code) {
+        if (code !== '5') state.data.respondentt.pemanfaatanLain = '';
+        setRespondentt('pemanfaatan', code, true);
+      }
+    })];
+    if (RULES.showPemanfaatanOther(state.data)) {
+      pemanfaatan.push(UI.h('div', { class: 'subfield' },
+        UI.field(
+          { label: 'Sebutkan pemanfaatannya', name: 'pemanfaatanLain',
+            error: errorOf('pemanfaatanLain') },
+          UI.textInput({
+            value: r.pemanfaatanLain, maxlength: 150,
+            onInput: function (v) { setRespondentt('pemanfaatanLain', v); }
+          }))));
+    }
+    nodes.push(UI.field(
+      { label: 'Pemanfaatan utama hasil kunjungan atau akses layanan',
+        name: 'pemanfaatan', error: errorOf('pemanfaatan') },
+      UI.h('div', {}, pemanfaatan)));
+
+    return nodes;
+  }
+
+  /* ------------------------------------------------------- Blok I R11 dan R12 */
+
+  function renderLayanan() {
+    var data = state.data;
+    var opts = DEF.options;
+    var nodes = [];
+
+    nodes.push(UI.h('div', { class: 'note' }, [
+      UI.icon('calendar'),
+      UI.h('span', { text: DEF.meta.periode })
+    ]));
+
+    nodes.push(UI.field(
+      { label: 'Jenis layanan yang digunakan', hint: 'Boleh lebih dari satu.',
+        name: 'services', error: errorOf('services') },
+      UI.choiceGroup({
+        multi: true, options: opts.jenisLayanan, values: data.services,
+        onSelect: function (code) {
+          toggleInList(data.services, code);
+          if (state.showErrors) delete state.errors.services;
+          saveDraft();
+          render();
+        }
+      })));
+
+    var sarana = [UI.choiceGroup({
+      multi: true, options: opts.saranaLayanan, values: data.channels,
+      onSelect: function (code) {
+        toggleInList(data.channels, code);
+        if (!RULES.showChannelOther(data)) data.channelOther = '';
+        if (data.channelPrimary && data.channels.indexOf(data.channelPrimary) === -1) {
+          data.channelPrimary = '';
+        }
+        if (state.showErrors) delete state.errors.channels;
+        saveDraft();
+        render();
+      }
+    })];
+
+    if (RULES.showChannelOther(data)) {
+      sarana.push(UI.h('div', { class: 'subfield' },
+        UI.field(
+          { label: 'Sebutkan sarana lainnya', name: 'channelOther',
+            error: errorOf('channelOther') },
+          UI.textInput({
+            value: data.channelOther, maxlength: 150,
+            onInput: function (v) { data.channelOther = v; saveDraft(); }
+          }))));
+    }
+
+    nodes.push(UI.field(
+      { label: 'Sarana yang digunakan untuk memperoleh layanan Office',
+        hint: 'Boleh lebih dari satu.', name: 'channels', error: errorOf('channels') },
+      UI.h('div', {}, sarana)));
+
+    if (RULES.showChannelPrimary(data, CONFIG)) {
+      var chosen = [];
+      for (var i = 0; i < opts.saranaLayanan.length; i++) {
+        var option = opts.saranaLayanan[i];
+        if (data.channels.indexOf(option.code) > -1) chosen.push(option);
+      }
+      nodes.push(UI.field(
+        { label: 'Dari sarana di atas, mana yang paling sering Anda gunakan?',
+          hint: 'Jawaban ini dipakai pada pertanyaan kepuasan berikutnya.',
+          name: 'channelPrimary', error: errorOf('channelPrimary') },
+        UI.choiceGroup({
+          options: chosen, value: data.channelPrimary,
+          onSelect: function (code) {
+            data.channelPrimary = code;
+            if (state.showErrors) delete state.errors.channelPrimary;
+            saveDraft();
+            render();
+          }
+        })));
+    }
+
+    return nodes;
+  }
+
+  /* ------------------------------------------------------------------ Blok II */
+
+  function renderKepuasan() {
+    var nodes = [UI.h('div', { class: 'note' }, [
+      UI.icon('info'),
+      UI.h('span', { text: 'Beri nilai 1 sampai 10 untuk setiap pernyataan. 1 berarti ' +
+        'sangat tidak puas, 10 berarti sangat puas.' })
+    ])];
+
+    for (var i = 0; i < DEF.indikator.length; i++) {
+      (function (ind) {
+        var invalid = !!errorOf(ind.id);
+        var text = RULES.indicatorText(ind, state.data, CONFIG, DEF);
+        nodes.push(UI.h('div', {
+          class: 'rating' + (invalid ? ' rating--invalid' : ''),
+          dataset: { field: ind.id }
+        }, [
+          UI.h('div', { class: 'rating__q' }, [
+            UI.h('span', { class: 'rating__no', text: String(ind.no) }),
+            UI.h('div', {}, [
+              UI.h('div', { class: 'rating__text', text: text }),
+              ind.hint ? UI.h('div', { class: 'rating__hint', text: ind.hint }) : null
+            ])
+          ]),
+          UI.ratingScale({
+            scale: DEF.ratingScale,
+            value: state.data.satisfaction[ind.id],
+            ariaLabel: 'Nilai kepuasan pernyataan ' + ind.no,
+            onSelect: function (value) {
+              state.data.satisfaction[ind.id] = value;
+              if (state.showErrors) delete state.errors[ind.id];
+              saveDraft();
+              rerenderKeepScroll();
+            }
+          }),
+          invalid ? UI.h('p', { class: 'field__error', text: errorOf(ind.id), role: 'alert' })
+                  : null
+        ]));
+      })(DEF.indikator[i]);
+    }
+    return nodes;
+  }
+
+  /** Menggambar ulang tanpa memindahkan posisi baca; dipakai pada daftar panjang. */
+  function rerenderKeepScroll() {
+    var y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+
+  /* ----------------------------------------------------------------- Blok III */
+
+  function renderKebutuhan() {
+    var data = state.data;
+    var maxItems = RULES.intConfig(CONFIG, 'BLOK3_MAX_ITEMS', 10);
+    var nodes = [];
+
+    nodes.push(UI.h('div', { class: 'note' }, [
+      UI.icon('info'),
+      UI.h('span', { text: 'Tuliskan data yang Anda butuhkan atau konsultasikan dengan ' +
+        'Office. Tambahkan baris baru bila kebutuhan Anda lebih dari satu.' })
+    ]));
+
+    if (errorOf('dataNeeds')) {
+      nodes.push(UI.h('div', { class: 'alert alert--error' }, [
+        UI.icon('alert'),
+        UI.h('span', { text: errorOf('dataNeeds') })
+      ]));
+    }
+
+    if (data.dataNeeds.length === 0) {
+      nodes.push(UI.h('div', { class: 'empty-state' }, [
+        UI.h('span', { class: 'empty-state__icon', 'aria-hidden': 'true' }, UI.icon('plus')),
+        UI.h('span', { text: 'Belum ada kebutuhan data yang dicatat.' })
+      ]));
+    }
+
+    for (var i = 0; i < data.dataNeeds.length; i++) {
+      nodes.push(renderDataNeedCard(data.dataNeeds[i], i));
+    }
+
+    if (data.dataNeeds.length < maxItems) {
+      nodes.push(UI.h('button', {
+        type: 'button', class: 'btn btn--dashed',
+        onclick: function () {
+          data.dataNeeds.push(newDataNeed());
+          state.pendingDelete = -1;
+          // Peringatan "minimal 1 kebutuhan data" tidak lagi berlaku begitu kartu ditambah.
+          delete state.errors.dataNeeds;
+          saveDraft();
+          render();
+        }
+      }, [UI.icon('plus', 'btn__icon'), 'Tambah kebutuhan data']));
+    }
+
+    return nodes;
+  }
+
+  function renderDataNeedCard(item, index) {
+    var data = state.data;
+    var opts = DEF.options;
+    var prefix = 'item' + index + '.';
+    var body = [];
+
+    var isFilled = !!(RULES.trim(item.namaData) || item.statusPerolehan);
+    var head = UI.h('div', { class: 'repeat-card__head' }, [
+      UI.h('span', { class: 'repeat-card__id' }, [
+        UI.h('span', { class: 'repeat-card__index', 'aria-hidden': 'true',
+          text: String(index + 1) }),
+        UI.h('span', { class: 'repeat-card__title', text: 'Data #' + (index + 1) })
+      ]),
+      state.pendingDelete === index
+        ? UI.h('span', { class: 'repeat-card__confirm' }, [
+            'Hapus data ini?',
+            UI.h('button', {
+              type: 'button', class: 'btn--danger', text: 'Hapus',
+              onclick: function () {
+                data.dataNeeds.splice(index, 1);
+                state.pendingDelete = -1;
+                saveDraft();
+                render();
+              }
+            }),
+            UI.h('button', {
+              type: 'button', class: 'btn--link', text: 'Batal',
+              onclick: function () { state.pendingDelete = -1; render(); }
+            })
+          ])
+        : UI.h('button', {
+            type: 'button', class: 'btn--danger', 'aria-label': 'Hapus data #' + (index + 1),
+            onclick: function () {
+              if (!isFilled) {
+                data.dataNeeds.splice(index, 1);
+                saveDraft();
+                render();
+              } else {
+                state.pendingDelete = index;
+                render();
+              }
+            }
+          }, [UI.icon('trash'), 'Hapus'])
+    ]);
+
+    body.push(UI.field(
+      { label: 'Data yang dibutuhkan atau dikonsultasikan',
+        hint: 'Ketik untuk mencari produk Office, atau tulis bebas bila tidak ada di daftar.',
+        name: prefix + 'namaData', error: errorOf(prefix + 'namaData') },
+      UI.autocomplete({
+        value: item.namaData,
+        placeholder: 'Contoh: jumlah penduduk per kecamatan',
+        minChars: RULES.intConfig(CONFIG, 'AUTOCOMPLETE_MIN_CHARS', 2),
+        manualHint: 'Tulis apa adanya',
+        search: function (q) { return call('searchProduk', [q]); },
+        onInput: function (v) {
+          item.namaData = v;
+          item.masterProductId = '';
+          item.sourceType = 'MANUAL';
+          saveDraft();
+        },
+        onSelect: function (result) {
+          item.namaData = result.label;
+          item.masterProductId = result.id;
+          var meta = result.metadata || {};
+          item.sourceType = meta.sourceType || 'MANUAL';
+          if (RULES.showSourceMeta(item)) {
+            var dariMaster = RULES.toCodeList(meta.jenisSumberKode);
+            item.jenisSumber = dariMaster.length ? dariMaster : item.jenisSumber;
+            item.judulSumber = meta.judulSumber || item.judulSumber;
+            item.tahunSumber = meta.tahunSumber || item.tahunSumber;
+          } else {
+            item._autofill = meta;
+          }
+          saveDraft();
+          render();
+        },
+        onManual: function (text) {
+          item.namaData = text;
+          item.masterProductId = '';
+          item.sourceType = 'MANUAL';
+          saveDraft();
+          render();
+        }
+      })));
+
+    body.push(UI.field(
+      { label: 'Apakah data tersebut sudah diperoleh?',
+        name: prefix + 'statusPerolehan', error: errorOf(prefix + 'statusPerolehan') },
+      UI.choiceGroup({
+        options: opts.statusPerolehan, value: item.statusPerolehan,
+        onSelect: function (code) {
+          item.statusPerolehan = code;
+          if (!RULES.showSourceMeta(item)) {
+            item.jenisSumber = []; item.judulSumber = ''; item.tahunSumber = '';
+            item.nilaiKualitas = ''; item.digunakanPembangunan = '';
+          } else if (item._autofill) {
+            item.jenisSumber = item.jenisSumber.length
+              ? item.jenisSumber : RULES.toCodeList(item._autofill.jenisSumberKode);
+            item.judulSumber = item.judulSumber || item._autofill.judulSumber || '';
+            item.tahunSumber = item.tahunSumber || item._autofill.tahunSumber || '';
+          }
+          saveDraft();
+          render();
+        }
+      })));
+
+    if (RULES.showSourceMeta(item)) {
+      body.push(UI.field(
+        { label: 'Jenis sumber data', hint: 'Boleh lebih dari satu.',
+          name: prefix + 'jenisSumber', error: errorOf(prefix + 'jenisSumber') },
+        UI.choiceGroup({
+          multi: true, options: opts.jenisSumber, values: item.jenisSumber,
+          onSelect: function (code) {
+            toggleInList(item.jenisSumber, code);
+            saveDraft();
+            render();
+          }
+        })));
+
+      body.push(UI.field(
+        { label: 'Judul sumber data',
+          hint: 'Contoh: Kota Sample City Dalam Angka, Data Mikro Potensi Desa.',
+          name: prefix + 'judulSumber', error: errorOf(prefix + 'judulSumber') },
+        UI.textInput({
+          value: item.judulSumber, maxlength: 250,
+          onInput: function (v) { item.judulSumber = v; saveDraft(); }
+        })));
+
+      body.push(UI.field(
+        { label: 'Tahun sumber data', name: prefix + 'tahunSumber',
+          error: errorOf(prefix + 'tahunSumber') },
+        UI.textInput({
+          value: item.tahunSumber, type: 'number', inputmode: 'numeric',
+          placeholder: String(DEF.meta.surveyYear),
+          onInput: function (v) { item.tahunSumber = v; saveDraft(); }
+        })));
+    }
+
+    if (RULES.showPembangunan(item, data)) {
+      body.push(UI.field(
+        { label: 'Apakah data ini digunakan untuk perencanaan dan evaluasi pembangunan ' +
+                 'nasional atau daerah?',
+          name: prefix + 'digunakanPembangunan',
+          error: errorOf(prefix + 'digunakanPembangunan') },
+        UI.choiceGroup({
+          options: opts.digunakanPembangunan, value: item.digunakanPembangunan, columns: 2,
+          onSelect: function (code) {
+            item.digunakanPembangunan = code; saveDraft(); render();
+          }
+        })));
+    }
+
+    if (RULES.showQualityScore(item)) {
+      var invalid = !!errorOf(prefix + 'nilaiKualitas');
+      body.push(UI.h('div', {
+        class: 'rating' + (invalid ? ' rating--invalid' : ''),
+        dataset: { field: prefix + 'nilaiKualitas' }
+      }, [
+        UI.h('div', { class: 'rating__q' },
+          UI.h('div', { class: 'rating__text',
+            text: 'Seberapa puas Anda terhadap kualitas data ini?' })),
+        UI.ratingScale({
+          scale: DEF.ratingScale, value: item.nilaiKualitas,
+          ariaLabel: 'Kepuasan kualitas data nomor ' + (index + 1),
+          onSelect: function (value) {
+            item.nilaiKualitas = value;
+            saveDraft();
+            rerenderKeepScroll();
+          }
+        }),
+        invalid ? UI.h('p', { class: 'field__error', text: errorOf(prefix + 'nilaiKualitas'),
+          role: 'alert' }) : null
+      ]));
+    }
+
+    return UI.h('div', { class: 'repeat-card' }, [head, body]);
+  }
+
+  /* ------------------------------------------------------------------ Blok IV */
+
+  function renderCatatan() {
+    var maxChars = RULES.intConfig(CONFIG, 'KRITIK_MAX_CHARS', 1000);
+    var counter = UI.h('div', { class: 'counter',
+      text: state.data.notes.length + ' / ' + maxChars + ' karakter' });
+
+    var area = UI.textarea({
+      value: state.data.notes, maxlength: maxChars,
+      placeholder: 'Tulis masukan Anda di sini.',
+      onInput: function (v) {
+        state.data.notes = v;
+        counter.textContent = v.length + ' / ' + maxChars + ' karakter';
+        saveDraft();
+      }
+    });
+
+    return [
+      UI.h('div', { class: 'note' }, [
+        UI.icon('info'),
+        UI.h('span', { text: 'Bagian ini tidak wajib diisi, tetapi masukan Anda sangat ' +
+          'membantu perbaikan layanan.' })
+      ]),
+      UI.field(
+        { label: 'Kritik dan saran terhadap produk dan layanan data Office',
+          name: 'notes', error: errorOf('notes') },
+        UI.h('div', {}, [area, counter]))
+    ];
+  }
+
+  /* ------------------------------------------------------------------- review */
+
+  function renderReview() {
+    var nodes = [];
+    var status = RULES.stepStatus(state.data, CONFIG, DEF);
+
+    if (state.submitError) {
+      nodes.push(UI.h('div', { class: 'alert alert--error' }, [
+        UI.icon('alert'),
+        UI.h('div', {}, [
+          UI.h('div', { text: state.submitError }),
+          UI.h('div', { text: 'Jawaban Anda masih tersimpan di perangkat ini.' })
+        ])
+      ]));
+    }
+
+    var rows = [];
+    for (var i = 0; i < status.length; i++) {
+      (function (item) {
+        rows.push(UI.h('button', {
+          type: 'button', class: 'review-row',
+          onclick: function () { goToStep(item.id); }
+        }, [
+          UI.h('span', {
+            class: 'badge ' + (item.complete ? 'badge--ok' : 'badge--bad')
+          }, item.complete
+            ? UI.icon('check')
+            : UI.h('span', { text: '!', 'aria-hidden': 'true' })),
+          UI.h('span', { class: 'review-row__body' }, [
+            UI.h('span', { class: 'review-row__title', text: item.title }),
+            UI.h('span', {
+              class: 'review-row__meta' + (item.complete ? '' : ' review-row__meta--bad'),
+              text: item.complete
+                ? 'Lengkap'
+                : item.errorCount + ' isian belum lengkap'
+            })
+          ]),
+          UI.icon('chevron', 'review-row__chevron')
+        ]));
+      })(status[i]);
+    }
+    nodes.push(UI.h('div', {}, rows));
+    nodes.push(UI.h('h3', { class: 'summary__title', text: 'Ringkasan jawaban' }));
+    nodes.push(renderSummary());
+    return nodes;
+  }
+
+  function renderSummary() {
+    var data = state.data;
+    var r = data.respondentt;
+    var opts = DEF.options;
+    var items = [];
+
+    function row(key, value) {
+      if (!value) return;
+      items.push(UI.h('div', { class: 'summary__item' }, [
+        UI.h('span', { class: 'summary__key', text: key }),
+        UI.h('span', { class: 'summary__val', text: value })
+      ]));
+    }
+
+    row('Nama', r.nama);
+    row('E-mail', r.email);
+    // Ditampilkan dalam bentuk yang benar-benar akan disimpan, bukan apa yang diketik.
+    row('Nomor handphone', RULES.normalizePhone(r.noHp));
+    row('Jenis kelamin', RULES.labelOf(opts.jenisKelamin, r.jenisKelamin));
+    row('Pendidikan', RULES.labelOf(opts.pendidikan, r.pendidikan));
+    row('Umur', RULES.labelOf(opts.umur, r.umur));
+    row('Disabilitas', RULES.labelOf(opts.disabilitasStatus, r.disabilitasStatus) +
+      (r.disabilitasJenis ? ' - ' + RULES.labelOf(opts.disabilitasJenis, r.disabilitasJenis) : ''));
+    row('Pekerjaan', RULES.labelOf(opts.pekerjaan, r.pekerjaan) +
+      (r.pekerjaanLain ? ' - ' + r.pekerjaanLain : ''));
+    row('Organization', r.organizationNama);
+    row('Kategori organization', RULES.labelOf(opts.kategoriOrganization, r.kategoriOrganization) +
+      (r.kategoriOrganizationLain ? ' - ' + r.kategoriOrganizationLain : ''));
+    row('Pemanfaatan utama', RULES.labelOf(opts.pemanfaatan, r.pemanfaatan) +
+      (r.pemanfaatanLain ? ' - ' + r.pemanfaatanLain : ''));
+
+    row('Jenis layanan', RULES.labelsOf(opts.jenisLayanan, data.services));
+    row('Sarana layanan', RULES.labelsOf(opts.saranaLayanan, data.channels) +
+      (data.channelOther ? ' (' + data.channelOther + ')' : ''));
+    var utama = RULES.primaryChannelCode(data, CONFIG);
+    row('Sarana utama', RULES.labelOf(opts.saranaLayanan, utama));
+
+    var answered = 0;
+    var total = 0;
+    for (var i = 0; i < DEF.indikator.length; i++) {
+      total += 1;
+      var v = data.satisfaction[DEF.indikator[i].id];
+      if (v !== '' && v !== undefined && v !== null) answered += 1;
+    }
+    row('Kepuasan pelayanan', answered + ' dari ' + total + ' pernyataan dinilai');
+
+    if (RULES.showBlockIII(data)) {
+      row('Kebutuhan data', data.dataNeeds.length + ' baris dicatat');
+      for (var j = 0; j < data.dataNeeds.length; j++) {
+        var item = data.dataNeeds[j];
+        var sumber = RULES.labelsOf(opts.jenisSumber, item.jenisSumber);
+        row('Data #' + (j + 1), item.namaData +
+          (item.statusPerolehan
+            ? ' - ' + RULES.labelOf(opts.statusPerolehan, item.statusPerolehan) : '') +
+          (sumber ? ' (' + sumber + ')' : ''));
+      }
+    }
+    row('Kritik dan saran', data.notes ? data.notes : '');
+
+    return UI.h('div', { class: 'summary' }, items);
+  }
+
+  /* ------------------------------------------------------------------ submit */
+
+  function submit() {
+    // Lapis pertama anti double submit. Tombol memang langsung dinonaktifkan, tetapi
+    // klik ganda yang sangat cepat sempat masuk sebelum halaman digambar ulang.
+    if (state.submitting) return;
+
+    var errors = RULES.validateAll(state.data, CONFIG, DEF);
+    if (errors.length > 0) {
+      state.submitError = 'Masih ada isian yang belum lengkap. Periksa bagian bertanda merah.';
+      goToStepWithErrors(errors[0].step, errors);
+      return;
+    }
+
+    state.submitting = true;
+    state.submitError = '';
+    render();
+
+    call('submitSurvey', [state.data]).then(function (result) {
+      state.submitting = false;
+      if (result && result.ok) {
+        state.result = result;
+        state.screen = 'success';
+        clearDraft();
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      state.submitError = (result && result.message)
+        ? result.message
+        : 'Jawaban belum berhasil dikirim.';
+      if (result && result.errors && result.errors.length) {
+        applyErrors(result.errors);
+      } else {
+        render();
+      }
+    })['catch'](function () {
+      state.submitting = false;
+      state.submitError = 'Jawaban belum berhasil dikirim. Periksa koneksi lalu coba lagi.';
+      render();
+    });
+  }
+
+  function goToStepWithErrors(stepId, errors) {
+    state.stepId = stepId;
+    state.errors = {};
+    for (var i = 0; i < errors.length; i++) state.errors[errors[i].field] = errors[i].message;
+    state.showErrors = true;
+    render();
+    focusFirstError();
+  }
+
+  /* ------------------------------------------------------------------ sukses */
+
+  function renderSuccess() {
+    var wrap = UI.h('div');
+    wrap.appendChild(UI.h('div', { class: 'masthead' }, renderTopbar()));
+
+    var duplicateNote = state.result && state.result.duplicate
+      ? UI.h('div', { class: 'alert alert--info' }, [
+          UI.icon('info'),
+          UI.h('span', { text: 'Jawaban ini sudah pernah tersimpan, jadi tidak dicatat ' +
+            'dua kali.' })
+        ])
+      : null;
+
+    wrap.appendChild(UI.h('main', { class: 'main' },
+      UI.h('section', { class: 'card success' }, [
+        UI.h('div', { class: 'success__mark' }, UI.successMark()),
+        UI.h('h1', { class: 'success__title', text: 'Survei berhasil dikirim' }),
+        UI.h('p', { class: 'success__lead',
+          text: 'Terima kasih atas waktu dan masukan Anda.' }),
+        duplicateNote,
+        UI.h('div', { class: 'success__label', text: 'Nomor respons' }),
+        UI.h('div', { class: 'success__id',
+          text: state.result ? state.result.responseId : '-' }),
+        UI.h('p', { class: 'success__note',
+          text: 'Simpan nomor ini bila Anda perlu menghubungi petugas terkait jawaban ini.' })
+      ])));
+
+    wrap.appendChild(UI.h('div', { class: 'footerbar' },
+      UI.h('div', { class: 'footerbar__inner' },
+        UI.h('button', {
+          type: 'button', class: 'btn btn--primary',
+          onclick: startFresh
+        }, [UI.icon('plus', 'btn__icon'), 'Isi survei baru']))));
+
+    return wrap;
+  }
+
+  /* -------------------------------------------------------------------- init */
+
+  function init() {
+    var draft = loadDraft();
+    if (draft && draft.data) {
+      state.data = normalizeFormData(draft.data);
+      state.stepId = draft.stepId || 'identitas';
+      state.organizationPilihan = draft.organizationPilihan || null;
+      state.draftRestored = true;
+      state.screen = 'landing';
+    }
+    if (boot.warning) {
+      console.warn('[survey form] ' + boot.warning);
+    }
+    render();
+  }
+
+  init();
+})();
+</script>
